@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/index.js";
 
 /**
  * Prisma error codes & patterns that occur strictly BEFORE a query reaches Postgres
@@ -94,4 +94,4 @@ if (process.env.NODE_ENV !== "production") {
   globalThis.__afreqa_db__ = db;
 }
 
-export * from "@prisma/client";
+export * from "../../generated/prisma/index.js";

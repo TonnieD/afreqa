@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/index.js";
 export declare function isPreQueryConnectionError(err: unknown): boolean;
 export declare function isTransientReadError(err: unknown): boolean;
 /**
@@ -14,5 +14,5 @@ declare global {
     var __afreqa_db__: PrismaClient | undefined;
 }
 export declare const db: PrismaClient;
-export * from "@prisma/client";
+export * from "../../generated/prisma/index.js";
 //# sourceMappingURL=client.d.ts.map

@@ -1,5 +1,5 @@
 import PgBoss from "pg-boss";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/index.js";
 import { QUEUE_NAMES } from "../queue/jobs.js";
 
 /**

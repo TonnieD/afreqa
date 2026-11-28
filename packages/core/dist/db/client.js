@@ -18,7 +18,7 @@ exports.db = void 0;
 exports.isPreQueryConnectionError = isPreQueryConnectionError;
 exports.isTransientReadError = isTransientReadError;
 exports.withColdStartRetry = withColdStartRetry;
-const client_1 = require("@prisma/client");
+const index_js_1 = require("../../generated/prisma/index.js");
 /**
  * Prisma error codes & patterns that occur strictly BEFORE a query reaches Postgres
  * (connection establishment / scale-to-zero wake-up), safe to retry once even on writes.
@@ -83,7 +83,7 @@ async function withColdStartRetry(operation, options = {}) {
     }
 }
 function createPrismaClient() {
-    const base = new client_1.PrismaClient({
+    const base = new index_js_1.PrismaClient({
         log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
     });
     return base.$extends({
@@ -101,5 +101,5 @@ exports.db = globalThis.__afreqa_db__ || createPrismaClient();
 if (process.env.NODE_ENV !== "production") {
     globalThis.__afreqa_db__ = exports.db;
 }
-__exportStar(require("@prisma/client"), exports);
+__exportStar(require("../../generated/prisma/index.js"), exports);
 //# sourceMappingURL=client.js.map

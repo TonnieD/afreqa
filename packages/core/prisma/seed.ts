@@ -1,4 +1,4 @@
-import { PrismaClient, Role, EventStatus, TicketPhaseStatus, FaqCategory, PartnerTier } from "@prisma/client";
+import { PrismaClient, Role, EventStatus, TicketPhaseStatus, FaqCategory, PartnerTier } from "../generated/prisma/index.js";
 import { hashPassword } from "../src/auth/password.js";
 import { isLocalDemoSeedAllowed } from "../src/db/seed-guard.js";
 

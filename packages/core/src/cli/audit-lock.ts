@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/index.js";
 
 /**
  * Locks down the AuditLog table for afreqa_app after migrations.

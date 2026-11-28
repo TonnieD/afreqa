@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../../generated/prisma/index.js";
 import { withColdStartRetry } from "../db/client.js";
 import { getStartedBoss } from "../queue/client.js";
 import { QUEUE_NAMES } from "../queue/jobs.js";

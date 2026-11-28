@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const client_1 = require("@prisma/client");
+const index_js_1 = require("../../generated/prisma/index.js");
 const client_js_1 = require("../db/client.js");
 const client_js_2 = require("../queue/client.js");
 const jobs_js_1 = require("../queue/jobs.js");
@@ -15,7 +15,7 @@ async function main() {
         process.exit(1);
     }
     console.log("🔍 Running Neon Database & Dual-Role Verification Checklist...\n");
-    const appDb = new client_1.PrismaClient({ datasources: { db: { url: appUrl } } });
+    const appDb = new index_js_1.PrismaClient({ datasources: { db: { url: appUrl } } });
     try {
         // 1. Cold-start & connectivity check
         await (0, client_js_1.withColdStartRetry)(async () => {
@@ -35,7 +35,7 @@ async function main() {
             .filter((t) => t.table_schema === "public" && t.table_name !== "_prisma_migrations")
             .map((t) => t.table_name));
         const pgbossTables = new Set(schemaTables.filter((t) => t.table_schema === "pgboss").map((t) => t.table_name));
-        const prismaModelTables = new Set(client_1.Prisma.dmmf.datamodel.models.map((m) => m.dbName || m.name));
+        const prismaModelTables = new Set(index_js_1.Prisma.dmmf.datamodel.models.map((m) => m.dbName || m.name));
         const missingInDb = [...prismaModelTables].filter((t) => !publicTables.has(t));
         const extraInDb = [...publicTables].filter((t) => !prismaModelTables.has(t));
         if (missingInDb.length > 0 || extraInDb.length > 0) {

@@ -8,8 +8,12 @@ out
 
 # Prisma
 packages/core/prisma/generated
+packages/core/generated
 *.db
 *.db-journal
+
+# Vercel
+.vercel
 
 # Environment files
 .env

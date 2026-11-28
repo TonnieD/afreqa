@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { db } from "../db/client.js";
 import { logger } from "../logger.js";
-import type { Session, Role } from "@prisma/client";
+import type { Session, Role } from "../../generated/prisma/index.js";
 
 export const SESSION_COOKIE_NAME = "afreqa_session";
 export const SESSION_DURATION_DAYS = 7;

@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const pg_boss_1 = __importDefault(require("pg-boss"));
-const client_1 = require("@prisma/client");
+const index_js_1 = require("../../generated/prisma/index.js");
 const jobs_js_1 = require("../queue/jobs.js");
 /**
  * Initializes the pg-boss schema and queues using the owner connection
@@ -37,7 +37,7 @@ async function main() {
     }
     await boss.stop();
     // Grant minimal runtime DML privileges on pgboss schema to afreqa_app if role exists
-    const prisma = new client_1.PrismaClient({ datasources: { db: { url: connectionString } } });
+    const prisma = new index_js_1.PrismaClient({ datasources: { db: { url: connectionString } } });
     try {
         await prisma.$executeRawUnsafe(`
       DO $$

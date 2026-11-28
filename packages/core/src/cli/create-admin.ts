@@ -1,5 +1,5 @@
 import readline from "node:readline";
-import { PrismaClient, Role } from "@prisma/client";
+import { PrismaClient, Role } from "../../generated/prisma/index.js";
 import { hashPassword } from "../auth/password.js";
 import { recordAuditLog } from "../auth/audit.js";
 

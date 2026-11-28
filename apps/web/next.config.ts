@@ -36,32 +36,21 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   outputFileTracingIncludes: {
     "/**/*": [
-      "../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/libquery_engine-rhel-openssl-3.0.x.so.node",
-      "../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/schema.prisma",
-      "../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/index.js",
-      "../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/default.js",
+      "../../packages/core/generated/prisma/libquery_engine-rhel-openssl-3.0.x.so.node",
+      "../../packages/core/generated/prisma/schema.prisma",
+      "../../packages/core/generated/prisma/index.js",
+      "../../packages/core/generated/prisma/default.js",
       "../../packages/core/prisma/schema.prisma",
-    ],
-    "/api/admin/auth/**": [
-      "../../node_modules/.pnpm/@node-rs+argon2*/node_modules/@node-rs/argon2*/**",
-    ],
-    "/api/admin/users/**": [
-      "../../node_modules/.pnpm/@node-rs+argon2*/node_modules/@node-rs/argon2*/**",
-    ],
-    "/api/uploads/**": [
-      "../../node_modules/.pnpm/@img+sharp*0.33*/node_modules/@img/sharp*/**",
-      "../../node_modules/.pnpm/@img+sharp-libvips*/node_modules/@img/sharp-libvips*/**",
-      "../../node_modules/.pnpm/sharp@0.33*/node_modules/sharp/lib/**",
     ],
   },
   outputFileTracingExcludes: {
     "/**/*": [
       "**/node_modules/prisma/**",
       "**/node_modules/@prisma/engines/**",
-      "**/.prisma/client/query_engine-windows*",
-      "**/.prisma/client/libquery_engine-linux-musl*",
-      "**/.prisma/client/libquery_engine-darwin*",
-      "**/.prisma/client/*wasm*",
+      "**/packages/core/generated/prisma/query_engine-windows*",
+      "**/packages/core/generated/prisma/libquery_engine-linux-musl*",
+      "**/packages/core/generated/prisma/libquery_engine-darwin*",
+      "**/packages/core/generated/prisma/*wasm*",
       "**/@img/sharp-win32*/**",
       "**/@img/sharp-darwin*/**",
       "**/@img/sharp-libvips-win32*/**",

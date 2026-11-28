@@ -1,4 +1,4 @@
-import type { Session, Role } from "@prisma/client";
+import type { Session, Role } from "../../generated/prisma/index.js";
 export declare const SESSION_COOKIE_NAME = "afreqa_session";
 export declare const SESSION_DURATION_DAYS = 7;
 export interface AuthUser {

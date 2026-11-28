@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const node_readline_1 = __importDefault(require("node:readline"));
-const client_1 = require("@prisma/client");
+const index_js_1 = require("../../generated/prisma/index.js");
 const password_js_1 = require("../auth/password.js");
 const audit_js_1 = require("../auth/audit.js");
 const MIN_PASSWORD_LENGTH = 12;
@@ -70,13 +70,13 @@ async function main() {
     }
     const name = (getArg("name") || process.env.ADMIN_NAME || "Afreqa Administrator").trim();
     const roleInput = (getArg("role") || "SUPER_ADMIN").toUpperCase();
-    const validRoles = [client_1.Role.SUPER_ADMIN, client_1.Role.ADMIN, client_1.Role.EDITOR, client_1.Role.SUPPORT];
-    const role = validRoles.includes(roleInput) ? roleInput : client_1.Role.SUPER_ADMIN;
+    const validRoles = [index_js_1.Role.SUPER_ADMIN, index_js_1.Role.ADMIN, index_js_1.Role.EDITOR, index_js_1.Role.SUPPORT];
+    const role = validRoles.includes(roleInput) ? roleInput : index_js_1.Role.SUPER_ADMIN;
     const resetPassword = hasFlag("reset-password");
     const mustChangePassword = !hasFlag("no-must-change-password");
     // Prefer DIRECT_URL when running administrative CLI against Neon
     const dbUrl = process.env.DIRECT_URL || process.env.DATABASE_OWNER_URL || process.env.DATABASE_URL;
-    const prisma = new client_1.PrismaClient(dbUrl ? { datasources: { db: { url: dbUrl } } } : undefined);
+    const prisma = new index_js_1.PrismaClient(dbUrl ? { datasources: { db: { url: dbUrl } } } : undefined);
     try {
         const existing = await prisma.user.findUnique({ where: { email } });
         if (existing && !resetPassword) {
