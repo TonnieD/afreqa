@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 function getOrigin(rawUrl: string | undefined): string {
   if (!rawUrl) return "";
@@ -32,7 +33,25 @@ const cspReportOnlyDirectives = [
 const nextConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   reactStrictMode: true,
-  serverExternalPackages: ["@afreqa/core", "@node-rs/argon2", "sharp", "pg-boss"],
+  outputFileTracingRoot: path.join(__dirname, "../.."),
+  outputFileTracingIncludes: {
+    "/**/*": [
+      "../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/**",
+      "../../node_modules/.pnpm/@prisma+client*/node_modules/@prisma/client/**",
+      "../../packages/core/prisma/schema.prisma",
+      "../../node_modules/.pnpm/@node-rs+argon2*/node_modules/@node-rs/argon2*/**",
+      "../../node_modules/.pnpm/@img+sharp*/node_modules/@img/sharp*/**",
+      "../../node_modules/.pnpm/sharp*/node_modules/sharp/**",
+    ],
+  },
+  serverExternalPackages: [
+    "@afreqa/core",
+    "@prisma/client",
+    "prisma",
+    "@node-rs/argon2",
+    "sharp",
+    "pg-boss",
+  ],
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb", // Basic images only; videos use embeds
