@@ -6,8 +6,7 @@ import { AlbumView } from "@/components/media/AlbumView";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 interface AlbumPageProps {
   params: Promise<{ slug: string }>;

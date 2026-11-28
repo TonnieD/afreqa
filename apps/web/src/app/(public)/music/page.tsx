@@ -16,7 +16,7 @@ import { TrackOfTheWeek } from "@/components/festival/TrackOfTheWeek";
 import { PLAYLISTS, type Playlist } from "@/lib/spotify";
 import { db } from "@afreqa/core";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "Official Playlists & Music | Afreqa Nairobi",

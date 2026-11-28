@@ -21,8 +21,7 @@ import { SubscribeSection } from "@/components/festival/SubscribeSection";
 import { SpotifySection } from "@/components/festival/SpotifySection";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 // Official Event Seed Data matching Tomorrowland New Year's Eve Festival
 const FALLBACK_EVENT = {

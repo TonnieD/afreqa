@@ -5,8 +5,7 @@ import { Calendar, MapPin, Ticket, ArrowUpRight, Clock, Sparkles } from "lucide-
 import { db } from "@afreqa/core";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 export const metadata = {
   title: "Events & Editions",

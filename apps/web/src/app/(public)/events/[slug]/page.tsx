@@ -22,8 +22,7 @@ import { TicketPhaseStrip } from "@/components/festival/TicketPhaseStrip";
 import { parseEventMetadata } from "@/lib/event-metadata";
 import { parseArtistFraming } from "@/lib/artist-framing";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 interface EventDetailPageProps {
   params: Promise<{ slug: string }>;
