@@ -146,6 +146,22 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
 
 ---
 
+## Local Docker Database: Baseline Migration Sync
+
+If your local Docker PostgreSQL database was originally created with `prisma db push` (or before the single `20261128000000_init` baseline migration), choose one of:
+
+1. **Reset & re-seed** *(recommended if you only have seed data)*:
+   ```powershell
+   pnpm --filter @afreqa/core exec prisma migrate reset --schema=./prisma/schema.prisma
+   ```
+2. **Keep existing local data and mark the baseline as applied**:
+   ```powershell
+   pnpm --filter @afreqa/core exec prisma migrate resolve --applied 20261128000000_init --schema=./prisma/schema.prisma
+   ```
+   If an older database still has legacy `[VENDOR APPLICATION]` rows in `"ContactMessage"`, run [`packages/core/prisma/manual/convert-vendor-applications.sql`](../packages/core/prisma/manual/convert-vendor-applications.sql) manually.
+
+---
+
 ## Repository Privacy & Live Production Cutover Checklist
 - `TonnieD/afreqa` is **private**. Never commit `.env` or real secrets.
 - Before switching to the final commercial domain: set `DEMO_CONTENT_UNVERIFIED=false`, `DEMO_BANNER=false`, `ROBOTS_NOINDEX=false`, unset `EMAIL_ALLOWLIST`, keep `DEMO_MODE=false`, switch `Content-Security-Policy-Report-Only` to enforcing `Content-Security-Policy`, and decide on HSTS `includeSubDomains; preload`.

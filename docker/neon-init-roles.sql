@@ -27,6 +27,11 @@ END
 $$;
 
 -- 3. Grant schema/database permissions to afreqa_owner (DDL & migrations)
+DO $$
+BEGIN
+    EXECUTE format('GRANT CREATE ON DATABASE %I TO afreqa_owner', current_database());
+END
+$$;
 GRANT USAGE, CREATE ON SCHEMA public TO afreqa_owner;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO afreqa_owner;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO afreqa_owner;
@@ -44,18 +49,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE afreqa_owner IN SCHEMA public
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO afreqa_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO afreqa_app;
 
--- 7. pg-boss schema privileges (created by afreqa_owner during `queue:init`)
--- afreqa_app gets only runtime DML privileges on pgboss (no DDL / CREATE)
-DO $$
-BEGIN
-    IF EXISTS (SELECT FROM information_schema.schemata WHERE schema_name = 'pgboss') THEN
-        GRANT USAGE ON SCHEMA pgboss TO afreqa_app;
-        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO afreqa_app;
-        GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA pgboss TO afreqa_app;
-    END IF;
-END
-$$;
-
+-- 7. pg-boss schema privileges (owned by afreqa_owner; tables created during `queue:init`)
+-- Creating the schema with AUTHORIZATION afreqa_owner avoids needing CREATE ON DATABASE.
+-- afreqa_app gets only runtime DML privileges on pgboss (no DDL / CREATE).
+CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION afreqa_owner;
+GRANT USAGE ON SCHEMA pgboss TO afreqa_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO afreqa_app;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA pgboss TO afreqa_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE afreqa_owner IN SCHEMA pgboss
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO afreqa_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE afreqa_owner IN SCHEMA pgboss
