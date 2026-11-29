@@ -7,6 +7,7 @@ const node_readline_1 = __importDefault(require("node:readline"));
 const index_js_1 = require("../../generated/prisma/index.js");
 const password_js_1 = require("../auth/password.js");
 const audit_js_1 = require("../auth/audit.js");
+const helpers_js_1 = require("../events/helpers.js");
 const MIN_PASSWORD_LENGTH = 12;
 function getArg(flag) {
     const prefix = `--${flag}=`;
@@ -68,7 +69,20 @@ async function main() {
         console.error(`Error: Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
         process.exit(1);
     }
-    const name = (getArg("name") || process.env.ADMIN_NAME || "Afreqa Administrator").trim();
+    const defaultLocalPart = (0, helpers_js_1.getAdminDisplayName)(null, email);
+    const rawName = getArg("name") ??
+        process.env.ADMIN_NAME ??
+        (await promptLine(`Admin display name [${defaultLocalPart}]: `));
+    const trimmedName = rawName.trim();
+    let name = defaultLocalPart;
+    if (trimmedName) {
+        const validated = (0, helpers_js_1.sanitizeDisplayName)(trimmedName);
+        if (!validated.ok) {
+            console.error(`Error: ${validated.error}`);
+            process.exit(1);
+        }
+        name = validated.value;
+    }
     const roleInput = (getArg("role") || "SUPER_ADMIN").toUpperCase();
     const validRoles = [index_js_1.Role.SUPER_ADMIN, index_js_1.Role.ADMIN, index_js_1.Role.EDITOR, index_js_1.Role.SUPPORT];
     const role = validRoles.includes(roleInput) ? roleInput : index_js_1.Role.SUPER_ADMIN;

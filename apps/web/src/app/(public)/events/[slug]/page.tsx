@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   db,
+  extractGoogleDriveFolderId,
   formatNairobiDate,
   getEventTimingState,
   getTicketCta,
@@ -23,7 +24,9 @@ import {
 } from "@afreqa/core";
 import { CountdownTimer } from "@/components/festival/CountdownTimer";
 import { TicketPhaseStrip } from "@/components/festival/TicketPhaseStrip";
+import { DriveFolderEmbed } from "@/components/media/DriveFolderEmbed";
 import { parseEventMetadata } from "@/lib/event-metadata";
+import { isPastEventHiddenByCap } from "@/lib/public-events";
 
 export const revalidate = 300;
 
@@ -77,7 +80,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     })
     .catch(() => null);
 
-  if (!event) {
+  if (!event || (await isPastEventHiddenByCap(event.id))) {
     notFound();
   }
 
@@ -107,6 +110,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const hasLineup = event.lineup.length > 0;
   const cleanDescription = meta.cleanDescription;
   const externalPhotosUrl = event.photosUrl || meta.photosUrl;
+  const driveFolderId = extractGoogleDriveFolderId(externalPhotosUrl);
   const album = event.albums[0] || null;
 
   const heroSrc = resolveMediaUrl(
@@ -308,45 +312,36 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         </section>
       )}
 
-      {/* 2.5 GALLERY ALBUM OR EXTERNAL NIGHT PHOTOS (ONLY WHEN LINKED) */}
-      {(album || externalPhotosUrl) && (
-        <section className="rounded-3xl bg-gradient-to-r from-[#0f1117] via-[#141926] to-[#0f1117] border border-pink-500/30 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-2xl">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-pink-500/15 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30 shadow-inner">
-              <Camera className="w-6 h-6" />
+      {/* 2.5 GALLERY ALBUM OR EMBEDDED DRIVE PHOTOS (ONLY WHEN LINKED) */}
+      {(album || driveFolderId) && (
+        <section className="rounded-3xl bg-gradient-to-r from-[#0f1117] via-[#141926] to-[#0f1117] border border-pink-500/30 p-6 sm:p-8 space-y-6 shadow-2xl">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-pink-500/15 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30 shadow-inner">
+                <Camera className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-display font-bold text-xl text-white">
+                  Official Night Photography Archive
+                </h3>
+                <p className="text-xs text-zinc-300 max-w-xl">
+                  Relive the moments from {event.title}.
+                </p>
+              </div>
             </div>
-            <div className="space-y-1">
-              <h3 className="font-display font-bold text-xl text-white">
-                Official Night Photography Archive
-              </h3>
-              <p className="text-xs text-zinc-300 max-w-xl">
-                Relive the moments from {event.title}.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-3">
             {album && (
               <Link
                 href={`/gallery/${album.slug}`}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all shrink-0"
               >
                 <span>Open Gallery Album</span>
                 <ArrowUpRight className="w-4 h-4" />
               </Link>
             )}
-            {externalPhotosUrl && (
-              <a
-                href={externalPhotosUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-extrabold text-xs uppercase tracking-wider transition-all"
-              >
-                <Download className="w-4 h-4" />
-                <span>Open Night Photos Vault</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-            )}
           </div>
+          {driveFolderId && (
+            <DriveFolderEmbed folderId={driveFolderId} title={event.title} />
+          )}
         </section>
       )}
 

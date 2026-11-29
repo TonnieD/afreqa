@@ -15,9 +15,12 @@ import {
   ShoppingBag,
   ShieldAlert,
   UserCheck,
+  Sliders,
+  Sparkles,
   ArrowUpRight,
   LogOut,
 } from "lucide-react";
+import { getAdminDisplayName } from "@afreqa/core/events";
 import type { AuthUser } from "@afreqa/core";
 
 interface AdminSidebarProps {
@@ -29,6 +32,7 @@ interface AdminSidebarProps {
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Events & Phases", href: "/admin/events", icon: Calendar },
+  { label: "Community Weekend", href: "/admin/community", icon: Sparkles },
   { label: "Artists & Lineup", href: "/admin/artists", icon: Users },
   { label: "Inquiries & Inbox", href: "/admin/inquiries", icon: MessageSquare, badge: true },
   { label: "Spotify Playlists", href: "/admin/playlists", icon: Music, minRole: ["SUPER_ADMIN", "ADMIN"] },
@@ -37,6 +41,7 @@ const NAV_ITEMS = [
   { label: "Media & Gallery", href: "/admin/gallery", icon: ImageIcon },
   { label: "Merch & Orders", href: "/admin/shop", icon: ShoppingBag, minRole: ["SUPER_ADMIN", "ADMIN", "SUPPORT"], requiresShop: true },
   { label: "Admins & Staff", href: "/admin/users", icon: UserCheck, minRole: ["SUPER_ADMIN"] },
+  { label: "Site Settings", href: "/admin/settings", icon: Sliders, minRole: ["SUPER_ADMIN", "ADMIN"] },
   { label: "Audit Log Trail", href: "/admin/audit", icon: ShieldAlert, minRole: ["SUPER_ADMIN", "ADMIN"] },
 ];
 
@@ -131,10 +136,15 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
 
       {/* Footer user profile & actions */}
       <div className="p-4 border-t border-afreqa-chrome-high/10 space-y-2">
-        <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs">
-          <div className="font-bold text-afreqa-chrome-high truncate">{user.name}</div>
+        <Link
+          href="/admin/profile"
+          className="block px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-xs transition"
+        >
+          <div className="font-bold text-afreqa-chrome-high truncate">
+            {getAdminDisplayName(user.name, user.email)}
+          </div>
           <div className="text-[11px] text-afreqa-silver-mid font-mono truncate">{user.email}</div>
-        </div>
+        </Link>
 
         <div className="flex items-center justify-between gap-2 pt-1">
           <Link

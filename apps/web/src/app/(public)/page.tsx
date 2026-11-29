@@ -26,16 +26,18 @@ import { CountdownTimer } from "@/components/festival/CountdownTimer";
 import { TicketPhaseStrip } from "@/components/festival/TicketPhaseStrip";
 import { SubscribeSection } from "@/components/festival/SubscribeSection";
 import { SpotifySection } from "@/components/festival/SpotifySection";
+import { CommunityWeekendSection } from "@/components/festival/CommunityWeekendSection";
 import { parseEventMetadata } from "@/lib/event-metadata";
+import { getPublicWeekendCommunityListings } from "@/lib/public-events";
 
 export const revalidate = 300;
 
 export default async function HomePage() {
   const now = new Date();
-  let heroEvent: Awaited<ReturnType<typeof loadHeroEvent>> = null;
+  let publishedEvents: Awaited<ReturnType<typeof loadPublishedEvents>> = [];
 
-  async function loadHeroEvent() {
-    const events = await db.event.findMany({
+  async function loadPublishedEvents() {
+    return db.event.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { date: "asc" },
       include: {
@@ -43,14 +45,16 @@ export default async function HomePage() {
         lineup: { include: { artist: true }, orderBy: { sortOrder: "asc" } },
       },
     });
-    return selectHeroEvent(events, now);
   }
 
   try {
-    heroEvent = await loadHeroEvent();
+    publishedEvents = await loadPublishedEvents();
   } catch {
-    heroEvent = null;
+    publishedEvents = [];
   }
+
+  const heroEvent = selectHeroEvent(publishedEvents, now);
+  const weekendListings = await getPublicWeekendCommunityListings(publishedEvents, now);
 
   const cta = getTicketCta(heroEvent, now);
   const timing = heroEvent ? getEventTimingState(heroEvent, now) : null;
@@ -529,6 +533,8 @@ export default async function HomePage() {
           </a>
         </div>
       </section>
+
+      <CommunityWeekendSection listings={weekendListings} />
 
       {/* 7. QUICK FAQ TEASER */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">

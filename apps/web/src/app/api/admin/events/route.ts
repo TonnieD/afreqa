@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
 import {
   db,
+  extractGoogleDriveFolderId,
   getEventEndTime,
   hasPermission,
-  isValidHttpsUrl,
   recordAuditLog,
 } from "@afreqa/core";
 
@@ -72,9 +72,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!isValidHttpsUrl(photosUrl)) {
+    if (photosUrl && String(photosUrl).trim() && !extractGoogleDriveFolderId(String(photosUrl))) {
       return NextResponse.json(
-        { error: "External photosUrl must be a valid https:// URL." },
+        { error: "Enter a valid Google Drive folder link (https://drive.google.com/drive/folders/...)." },
         { status: 400 }
       );
     }

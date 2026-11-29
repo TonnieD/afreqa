@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, getEventEndTime } from "@afreqa/core";
+import { isPastEventHiddenByCap } from "@/lib/public-events";
 
 export async function GET(
   _req: NextRequest,
@@ -14,7 +15,7 @@ export async function GET(
     },
   });
 
-  if (!dbEvent) {
+  if (!dbEvent || (await isPastEventHiddenByCap(dbEvent.id))) {
     return NextResponse.json({ error: "Event not found" }, { status: 404 });
   }
 

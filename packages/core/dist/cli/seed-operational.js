@@ -25,6 +25,16 @@ async function runOperationalSeed(prisma, options) {
             value: "https://whatsapp.com/channel/0029VbAYtdlCcW4lOTonkS0h",
             description: "Official Afreqa WhatsApp Channel invite link",
         },
+        {
+            key: "chronicles.maxPast",
+            value: "3",
+            description: "Maximum number of past events shown in Past Chronicles (0-12)",
+        },
+        {
+            key: "community.enabled",
+            value: "true",
+            description: "Controls visibility of the EDM Events This Weekend community section",
+        },
     ];
     const artists = [
         {
@@ -275,119 +285,316 @@ async function runOperationalSeed(prisma, options) {
             sortOrder: 3,
         },
     ];
+    const albums = [
+        {
+            slug: "halloween-alloy",
+            eventSlug: "halloween-alloy",
+            title: "Afreqa Nairobi: A Tomorrowland Halloween XP",
+            description: "High-octane rave crowd, creative Halloween costumes, and midnight B2B sets under the Alloy lights.",
+            coverUrl: "static:/images/afreqa-halloween-alloy.jpg",
+            photosUrl: "https://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA",
+            visibility: index_js_1.AlbumVisibility.PUBLISHED,
+            sortOrder: 0,
+        },
+    ];
+    const forceUpdate = Boolean(options.forceUpdate);
     const summary = {
         dryRun: options.dryRun,
+        forceUpdate,
         counts: {
             siteSettings: settings.length,
             artists: artists.length,
             events: eventsData.length,
             ticketPhases: eventsData.reduce((acc, e) => acc + e.phases.length, 0),
             eventArtists: eventsData.reduce((acc, e) => acc + e.lineupSlots.length, 0),
+            albums: albums.length,
             faqs: faqs.length,
             partners: partners.length,
         },
+        inserted: {
+            siteSettings: 0,
+            artists: 0,
+            events: 0,
+            ticketPhases: 0,
+            eventArtists: 0,
+            albums: 0,
+            faqs: 0,
+            partners: 0,
+        },
+        skippedExisting: {
+            siteSettings: 0,
+            artists: 0,
+            events: 0,
+            ticketPhases: 0,
+            eventArtists: 0,
+            albums: 0,
+            faqs: 0,
+            partners: 0,
+        },
+        diffs: [],
     };
-    if (options.dryRun) {
-        return summary;
-    }
+    const diffKeys = (existing, incoming) => {
+        const changed = [];
+        for (const [k, v] of Object.entries(incoming)) {
+            const prev = existing[k];
+            const prevStr = prev instanceof Date ? prev.toISOString() : JSON.stringify(prev ?? null);
+            const nextStr = v instanceof Date ? v.toISOString() : JSON.stringify(v ?? null);
+            if (prevStr !== nextStr) {
+                changed.push(k);
+            }
+        }
+        return changed;
+    };
     for (const s of settings) {
-        await prisma.siteSetting.upsert({
-            where: { key: s.key },
-            update: { value: s.value, description: s.description },
-            create: s,
-        });
+        const existing = await prisma.siteSetting.findUnique({ where: { key: s.key } });
+        if (!existing) {
+            summary.inserted.siteSettings += 1;
+            if (!options.dryRun) {
+                await prisma.siteSetting.create({ data: s });
+            }
+        }
+        else {
+            summary.skippedExisting.siteSettings += 1;
+            if (forceUpdate) {
+                const changed = diffKeys(existing, s);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "SiteSetting", key: s.key, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.siteSetting.update({
+                            where: { key: s.key },
+                            data: { value: s.value, description: s.description },
+                        });
+                    }
+                }
+            }
+        }
     }
     const artistBySlug = new Map();
     for (const a of artists) {
-        const record = await prisma.artist.upsert({
-            where: { slug: a.slug },
-            update: { name: a.name, bio: a.bio, genres: a.genres, isFictional: a.isFictional },
-            create: a,
-        });
-        artistBySlug.set(a.slug, record.id);
+        const existing = await prisma.artist.findUnique({ where: { slug: a.slug } });
+        if (!existing) {
+            summary.inserted.artists += 1;
+            if (!options.dryRun) {
+                const created = await prisma.artist.create({ data: a });
+                artistBySlug.set(a.slug, created.id);
+            }
+        }
+        else {
+            summary.skippedExisting.artists += 1;
+            artistBySlug.set(a.slug, existing.id);
+            if (forceUpdate) {
+                const changed = diffKeys(existing, a);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "Artist", key: a.slug, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.artist.update({
+                            where: { slug: a.slug },
+                            data: { name: a.name, bio: a.bio, genres: a.genres, isFictional: a.isFictional },
+                        });
+                    }
+                }
+            }
+        }
     }
+    const eventBySlug = new Map();
     for (const evt of eventsData) {
         const { phases, lineupSlots, ...eventFields } = evt;
-        const savedEvent = await prisma.event.upsert({
-            where: { slug: evt.slug },
-            update: eventFields,
-            create: eventFields,
-        });
-        // Idempotent TicketPhase sync by (eventId, name)
+        const existingEvent = await prisma.event.findUnique({ where: { slug: evt.slug } });
+        let savedEventId = existingEvent?.id ?? null;
+        if (!existingEvent) {
+            summary.inserted.events += 1;
+            if (!options.dryRun) {
+                const created = await prisma.event.create({ data: eventFields });
+                savedEventId = created.id;
+            }
+        }
+        else {
+            summary.skippedExisting.events += 1;
+            if (forceUpdate) {
+                const changed = diffKeys(existingEvent, eventFields);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "Event", key: evt.slug, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.event.update({
+                            where: { slug: evt.slug },
+                            data: eventFields,
+                        });
+                    }
+                }
+            }
+        }
+        if (savedEventId) {
+            eventBySlug.set(evt.slug, savedEventId);
+        }
         for (const tp of phases) {
-            const existingPhase = await prisma.ticketPhase.findFirst({
-                where: { eventId: savedEvent.id, name: tp.name },
-            });
-            if (existingPhase) {
-                await prisma.ticketPhase.update({
-                    where: { id: existingPhase.id },
-                    data: {
-                        description: tp.description,
-                        priceKes: tp.priceKes,
-                        status: tp.status,
-                        externalUrl: tp.externalUrl,
-                        sortOrder: tp.sortOrder,
-                    },
-                });
+            const existingPhase = savedEventId
+                ? await prisma.ticketPhase.findFirst({
+                    where: { eventId: savedEventId, name: tp.name },
+                })
+                : null;
+            if (!existingPhase) {
+                summary.inserted.ticketPhases += 1;
+                if (!options.dryRun && savedEventId) {
+                    await prisma.ticketPhase.create({
+                        data: {
+                            eventId: savedEventId,
+                            name: tp.name,
+                            description: tp.description,
+                            priceKes: tp.priceKes,
+                            status: tp.status,
+                            externalUrl: tp.externalUrl,
+                            sortOrder: tp.sortOrder,
+                        },
+                    });
+                }
             }
             else {
-                await prisma.ticketPhase.create({
-                    data: {
-                        eventId: savedEvent.id,
-                        name: tp.name,
-                        description: tp.description,
-                        priceKes: tp.priceKes,
-                        status: tp.status,
-                        externalUrl: tp.externalUrl,
-                        sortOrder: tp.sortOrder,
-                    },
-                });
+                summary.skippedExisting.ticketPhases += 1;
+                if (forceUpdate) {
+                    const changed = diffKeys(existingPhase, tp);
+                    if (changed.length > 0) {
+                        summary.diffs.push({
+                            model: "TicketPhase",
+                            key: `${evt.slug}:${tp.name}`,
+                            changedFields: changed,
+                        });
+                        if (!options.dryRun) {
+                            await prisma.ticketPhase.update({
+                                where: { id: existingPhase.id },
+                                data: {
+                                    description: tp.description,
+                                    priceKes: tp.priceKes,
+                                    status: tp.status,
+                                    externalUrl: tp.externalUrl,
+                                    sortOrder: tp.sortOrder,
+                                },
+                            });
+                        }
+                    }
+                }
             }
         }
         for (const slot of lineupSlots) {
             const artistId = artistBySlug.get(slot.artistSlug);
-            if (!artistId)
-                continue;
-            await prisma.eventArtist.upsert({
-                where: {
-                    eventId_artistId: {
-                        eventId: savedEvent.id,
-                        artistId,
-                    },
-                },
-                update: {
-                    stageName: slot.stageName,
-                    setStartTime: slot.setStartTime,
-                    setEndTime: slot.setEndTime,
-                    sortOrder: slot.sortOrder,
-                },
-                create: {
-                    eventId: savedEvent.id,
-                    artistId,
-                    stageName: slot.stageName,
-                    setStartTime: slot.setStartTime,
-                    setEndTime: slot.setEndTime,
-                    sortOrder: slot.sortOrder,
-                },
-            });
+            const existingSlot = savedEventId && artistId
+                ? await prisma.eventArtist.findUnique({
+                    where: { eventId_artistId: { eventId: savedEventId, artistId } },
+                })
+                : null;
+            if (!existingSlot) {
+                summary.inserted.eventArtists += 1;
+                if (!options.dryRun && savedEventId && artistId) {
+                    await prisma.eventArtist.create({
+                        data: {
+                            eventId: savedEventId,
+                            artistId,
+                            stageName: slot.stageName,
+                            setStartTime: slot.setStartTime,
+                            setEndTime: slot.setEndTime,
+                            sortOrder: slot.sortOrder,
+                        },
+                    });
+                }
+            }
+            else {
+                summary.skippedExisting.eventArtists += 1;
+                if (forceUpdate) {
+                    const slotFields = {
+                        stageName: slot.stageName,
+                        setStartTime: slot.setStartTime,
+                        setEndTime: slot.setEndTime,
+                        sortOrder: slot.sortOrder,
+                    };
+                    const changed = diffKeys(existingSlot, slotFields);
+                    if (changed.length > 0) {
+                        summary.diffs.push({
+                            model: "EventArtist",
+                            key: `${evt.slug}:${slot.artistSlug}`,
+                            changedFields: changed,
+                        });
+                        if (!options.dryRun) {
+                            await prisma.eventArtist.update({
+                                where: { eventId_artistId: { eventId: savedEventId, artistId: artistId } },
+                                data: slotFields,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (const alb of albums) {
+        const existingAlbum = await prisma.album.findUnique({ where: { slug: alb.slug } });
+        const eventId = eventBySlug.get(alb.eventSlug) ?? null;
+        const albumData = {
+            slug: alb.slug,
+            eventId,
+            title: alb.title,
+            description: alb.description,
+            coverUrl: alb.coverUrl,
+            photosUrl: alb.photosUrl,
+            visibility: alb.visibility,
+            sortOrder: alb.sortOrder,
+        };
+        if (!existingAlbum) {
+            summary.inserted.albums += 1;
+            if (!options.dryRun) {
+                await prisma.album.create({ data: albumData });
+            }
+        }
+        else {
+            summary.skippedExisting.albums += 1;
+            if (forceUpdate) {
+                const changed = diffKeys(existingAlbum, albumData);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "Album", key: alb.slug, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.album.update({ where: { slug: alb.slug }, data: albumData });
+                    }
+                }
+            }
         }
     }
     for (const f of faqs) {
         const existing = await prisma.faqItem.findFirst({ where: { question: f.question } });
-        if (existing) {
-            await prisma.faqItem.update({ where: { id: existing.id }, data: f });
+        if (!existing) {
+            summary.inserted.faqs += 1;
+            if (!options.dryRun) {
+                await prisma.faqItem.create({ data: f });
+            }
         }
         else {
-            await prisma.faqItem.create({ data: f });
+            summary.skippedExisting.faqs += 1;
+            if (forceUpdate) {
+                const changed = diffKeys(existing, f);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "FaqItem", key: f.question, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.faqItem.update({ where: { id: existing.id }, data: f });
+                    }
+                }
+            }
         }
     }
     for (const p of partners) {
         const existing = await prisma.partner.findFirst({ where: { name: p.name } });
-        if (existing) {
-            await prisma.partner.update({ where: { id: existing.id }, data: p });
+        if (!existing) {
+            summary.inserted.partners += 1;
+            if (!options.dryRun) {
+                await prisma.partner.create({ data: p });
+            }
         }
         else {
-            await prisma.partner.create({ data: p });
+            summary.skippedExisting.partners += 1;
+            if (forceUpdate) {
+                const changed = diffKeys(existing, p);
+                if (changed.length > 0) {
+                    summary.diffs.push({ model: "Partner", key: p.name, changedFields: changed });
+                    if (!options.dryRun) {
+                        await prisma.partner.update({ where: { id: existing.id }, data: p });
+                    }
+                }
+            }
         }
     }
     return summary;
@@ -396,20 +603,33 @@ async function main() {
     const args = process.argv.slice(2);
     const dryRun = args.includes("--dry-run");
     const confirm = args.includes("--confirm");
+    const forceUpdate = args.includes("--force-update");
     if (!dryRun && !confirm) {
         console.error("❌ Refusing to write without --confirm. Run with --dry-run to preview counts or --confirm to apply.");
         process.exit(1);
     }
     const prisma = new index_js_1.PrismaClient();
     try {
-        const result = await runOperationalSeed(prisma, { dryRun, confirm });
+        const result = await runOperationalSeed(prisma, { dryRun, confirm, forceUpdate });
         if (result.dryRun) {
-            console.log("🔍 [DRY RUN] Operational seed plan (0 writes performed):");
+            console.log(`🔍 [DRY RUN] Operational seed plan (0 writes performed, forceUpdate=${result.forceUpdate}):`);
+            console.log("Would insert (missing):");
+            console.table(result.inserted);
+            console.log("Existing (skipped unless --force-update):");
+            console.table(result.skippedExisting);
+            if (result.forceUpdate) {
+                console.log(`Diffs (${result.diffs.length}):`);
+                console.table(result.diffs);
+            }
         }
         else {
-            console.log("✅ Operational seed completed (idempotent upserts):");
+            console.log("✅ Operational seed completed (insert-if-missing):");
+            console.table(result.inserted);
+            if (result.forceUpdate) {
+                console.log(`Updated via --force-update (${result.diffs.length}):`);
+                console.table(result.diffs);
+            }
         }
-        console.table(result.counts);
     }
     finally {
         await prisma.$disconnect();

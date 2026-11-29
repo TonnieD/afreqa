@@ -1,0 +1,188 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const vitest_1 = require("vitest");
+const helpers_js_1 = require("../events/helpers.js");
+const seed_operational_js_1 = require("../cli/seed-operational.js");
+(0, vitest_1.describe)("Admin display name helpers", () => {
+    (0, vitest_1.it)("treats blank and legacy default names as unset (case-insensitive)", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("")).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("   ")).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("Afreqa Administrator")).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("afreqa admin")).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("AFREQA ADMIN")).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.isAdminNameUnset)("Tonnie")).toBe(false);
+    });
+    (0, vitest_1.it)("falls back to the email local-part when name is unset", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.getAdminDisplayName)("Afreqa Administrator", "tonnie@afreqa.com")).toBe("tonnie");
+        (0, vitest_1.expect)((0, helpers_js_1.getAdminDisplayName)("afreqa admin", "ops@afreqa.com")).toBe("ops");
+        (0, vitest_1.expect)((0, helpers_js_1.getAdminDisplayName)("", "dj@afreqa.com")).toBe("dj");
+        (0, vitest_1.expect)((0, helpers_js_1.getAdminDisplayName)("Tonnie", "tonnie@afreqa.com")).toBe("Tonnie");
+    });
+    (0, vitest_1.it)("strips control characters and validates display name length", () => {
+        const cleaned = (0, helpers_js_1.sanitizeDisplayName)("Ton\x00nie\x1F  D");
+        (0, vitest_1.expect)(cleaned).toEqual({ ok: true, value: "Tonnie D" });
+        (0, vitest_1.expect)((0, helpers_js_1.sanitizeDisplayName)("   ").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.sanitizeDisplayName)("Afreqa Admin").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.sanitizeDisplayName)("A".repeat(81)).ok).toBe(false);
+    });
+});
+(0, vitest_1.describe)("Google Drive folder embed helpers", () => {
+    (0, vitest_1.it)("extracts folder IDs from valid Google Drive URLs", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("https://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA?usp=sharing")).toBe("1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA");
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("https://drive.google.com/drive/u/0/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA")).toBe("1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA");
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("https://drive.google.com/open?id=1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA")).toBe("1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA");
+    });
+    (0, vitest_1.it)("rejects non-Drive URLs, http, credentials, and XSS payloads", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("https://evil.com/drive/folders/1234567890abcdef")).toBeNull();
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("http://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA")).toBeNull();
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("javascript:alert(1)")).toBeNull();
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("https://user:pass@drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA")).toBeNull();
+        (0, vitest_1.expect)((0, helpers_js_1.extractGoogleDriveFolderId)("<iframe src='x'>")).toBeNull();
+    });
+    (0, vitest_1.it)("builds strict embed URLs on the server", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.buildGoogleDriveEmbedUrl)("1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA")).toBe("https://drive.google.com/embeddedfolderview?id=1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA#grid");
+    });
+});
+(0, vitest_1.describe)("Past Chronicles cap selection", () => {
+    const events = [
+        { id: "e1", slug: "e1", status: "PUBLISHED", date: new Date("2025-01-10T18:00:00+03:00"), doorsClose: "04:00" },
+        { id: "e2", slug: "e2", status: "PUBLISHED", date: new Date("2025-06-10T18:00:00+03:00"), doorsClose: "04:00" },
+        { id: "e3", slug: "e3", status: "PUBLISHED", date: new Date("2025-12-10T18:00:00+03:00"), doorsClose: "04:00" },
+        { id: "e4", slug: "e4", status: "PUBLISHED", date: new Date("2026-03-10T18:00:00+03:00"), doorsClose: "04:00" },
+        { id: "draft", slug: "draft", status: "DRAFT", date: new Date("2026-04-01T18:00:00+03:00"), doorsClose: "04:00" },
+    ];
+    const now = new Date("2026-05-01T12:00:00+03:00");
+    (0, vitest_1.it)("clamps maxPast between 0 and 12 with default 3", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.parseMaxPastChronicles)(null)).toBe(3);
+        (0, vitest_1.expect)((0, helpers_js_1.parseMaxPastChronicles)("-2")).toBe(0);
+        (0, vitest_1.expect)((0, helpers_js_1.parseMaxPastChronicles)("99")).toBe(12);
+        (0, vitest_1.expect)((0, helpers_js_1.parseMaxPastChronicles)("0")).toBe(0);
+    });
+    (0, vitest_1.it)("handles fewer than N, exactly N, more than N, and N=0", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.partitionPastChronicles)(events, 5, now).visiblePast.map((e) => e.id)).toEqual(["e4", "e3", "e2", "e1"]);
+        (0, vitest_1.expect)((0, helpers_js_1.partitionPastChronicles)(events, 4, now).hiddenPast).toHaveLength(0);
+        const capped3 = (0, helpers_js_1.partitionPastChronicles)(events, 3, now);
+        (0, vitest_1.expect)(capped3.visiblePast.map((e) => e.id)).toEqual(["e4", "e3", "e2"]);
+        (0, vitest_1.expect)(capped3.hiddenPast.map((e) => e.id)).toEqual(["e1"]);
+        const capped0 = (0, helpers_js_1.partitionPastChronicles)(events, 0, now);
+        (0, vitest_1.expect)(capped0.visiblePast).toHaveLength(0);
+        (0, vitest_1.expect)(capped0.hiddenPast).toHaveLength(4);
+    });
+    (0, vitest_1.it)("respects Nairobi doorsClose rollover edge", () => {
+        const overnight = [
+            { id: "night", slug: "night", status: "PUBLISHED", date: new Date("2026-05-01T21:00:00+03:00"), doorsClose: "05:00" },
+        ];
+        // At 04:59 Nairobi on May 2 it is still LIVE
+        (0, vitest_1.expect)((0, helpers_js_1.partitionPastChronicles)(overnight, 3, new Date("2026-05-02T04:59:00+03:00")).visiblePast).toHaveLength(0);
+        // At 05:01 Nairobi on May 2 it is PAST
+        (0, vitest_1.expect)((0, helpers_js_1.partitionPastChronicles)(overnight, 3, new Date("2026-05-02T05:01:00+03:00")).visiblePast).toHaveLength(1);
+    });
+});
+(0, vitest_1.describe)("Community 'EDM events this weekend' helpers", () => {
+    (0, vitest_1.it)("computes Friday 12:00 to Sunday 23:59:59.999 Nairobi window from Mon-Sun", () => {
+        // Monday 2026-11-30 00:05 EAT -> upcoming Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
+        const mon = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-11-30T00:05:00+03:00"));
+        (0, vitest_1.expect)(mon.start.toISOString()).toBe(new Date("2026-12-04T12:00:00+03:00").toISOString());
+        (0, vitest_1.expect)(mon.end.toISOString()).toBe(new Date("2026-12-06T23:59:59.999+03:00").toISOString());
+        // Sunday 2026-12-06 23:55 EAT -> same weekend Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
+        const sun = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-12-06T23:55:00+03:00"));
+        (0, vitest_1.expect)(sun.start.toISOString()).toBe(mon.start.toISOString());
+        (0, vitest_1.expect)(sun.end.toISOString()).toBe(mon.end.toISOString());
+    });
+    (0, vitest_1.it)("defaults community listing endsAt to startsAt + 8 hours", () => {
+        const start = new Date("2026-12-05T20:00:00+03:00");
+        (0, vitest_1.expect)((0, helpers_js_1.getCommunityEventEndTime)({ startsAt: start, endsAt: null }).toISOString()).toBe(new Date("2026-12-06T04:00:00+03:00").toISOString());
+    });
+    (0, vitest_1.it)("hides community block when a published Afreqa event overlaps the weekend window", () => {
+        const win = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-12-02T12:00:00+03:00"));
+        const overlap = (0, helpers_js_1.hasAfreqaWeekendOverlap)([{ id: "a1", slug: "a1", status: "PUBLISHED", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }], win);
+        (0, vitest_1.expect)(overlap).toBe(true);
+        const draftOnly = (0, helpers_js_1.hasAfreqaWeekendOverlap)([{ id: "a2", slug: "a2", status: "DRAFT", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }], win);
+        (0, vitest_1.expect)(draftOnly).toBe(false);
+    });
+    (0, vitest_1.it)("filters ended listings, enforces max 8, and sorts by startsAt", () => {
+        const now = new Date("2026-12-05T18:00:00+03:00");
+        const listings = [
+            { id: "ended", status: "PUBLISHED", startsAt: new Date("2026-12-04T14:00:00+03:00"), endsAt: new Date("2026-12-05T02:00:00+03:00") },
+            { id: "draft", status: "DRAFT", startsAt: new Date("2026-12-05T22:00:00+03:00"), endsAt: null },
+            ...Array.from({ length: 10 }, (_, i) => ({
+                id: `live-${i}`,
+                status: "PUBLISHED",
+                startsAt: new Date(`2026-12-05T${String(19 + (i % 4)).padStart(2, "0")}:${String(i).padStart(2, "0")}:00+03:00`),
+                endsAt: null,
+            })),
+        ];
+        const selected = (0, helpers_js_1.selectWeekendCommunityEvents)(listings, now, 8);
+        (0, vitest_1.expect)(selected).toHaveLength(8);
+        (0, vitest_1.expect)(selected.some((s) => s.id === "ended" || s.id === "draft")).toBe(false);
+    });
+    (0, vitest_1.it)("validates https-only URLs and strips control chars", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.validateSafeHttpsUrl)("https://ra.co/events/123").ok).toBe(true);
+        (0, vitest_1.expect)((0, helpers_js_1.validateSafeHttpsUrl)("http://ra.co/events/123").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.validateSafeHttpsUrl)("javascript:alert(1)").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.validateSafeHttpsUrl)("data:text/html,<script>").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.validateSafeHttpsUrl)("https://user:pass@ra.co").ok).toBe(false);
+        (0, vitest_1.expect)((0, helpers_js_1.stripControlChars)("Hello\x00World\x1B")).toBe("HelloWorld");
+    });
+});
+(0, vitest_1.describe)("Operational seed safety (insert-if-missing vs --force-update)", () => {
+    (0, vitest_1.it)("never overwrites existing rows unless --force-update and --confirm are set", async () => {
+        const createMock = vitest_1.vi.fn().mockResolvedValue({ id: "created-1" });
+        const updateMock = vitest_1.vi.fn().mockResolvedValue({ id: "updated-1" });
+        const mockPrisma = {
+            siteSetting: {
+                findUnique: vitest_1.vi.fn().mockResolvedValue({ key: "chronicles.maxPast", value: "5", description: "edited" }),
+                create: createMock,
+                update: updateMock,
+            },
+            artist: {
+                findUnique: vitest_1.vi.fn().mockResolvedValue({ id: "art-1", slug: "coco-kahi", name: "Edited Name", bio: "b", genres: [], isFictional: false }),
+                create: createMock,
+                update: updateMock,
+            },
+            event: {
+                findUnique: vitest_1.vi.fn().mockResolvedValue({ id: "evt-1", slug: "halloween-alloy", title: "Edited Event" }),
+                create: createMock,
+                update: updateMock,
+            },
+            ticketPhase: {
+                findFirst: vitest_1.vi.fn().mockResolvedValue({ id: "tp-1", name: "Rave Pass", priceKes: 9999 }),
+                create: createMock,
+                update: updateMock,
+            },
+            eventArtist: {
+                findUnique: vitest_1.vi.fn().mockResolvedValue({ eventId: "evt-1", artistId: "art-1", stageName: "Edited" }),
+                create: createMock,
+                update: updateMock,
+            },
+            album: {
+                findUnique: vitest_1.vi.fn().mockResolvedValue({ id: "alb-1", slug: "halloween-alloy", title: "Edited Album" }),
+                create: createMock,
+                update: updateMock,
+            },
+            faqItem: {
+                findFirst: vitest_1.vi.fn().mockResolvedValue({ id: "faq-1", question: "q" }),
+                create: createMock,
+                update: updateMock,
+            },
+            partner: {
+                findFirst: vitest_1.vi.fn().mockResolvedValue({ id: "p-1", name: "HustleSasa" }),
+                create: createMock,
+                update: updateMock,
+            },
+        };
+        // 1. Default --confirm without --force-update: 0 updates
+        const normalRun = await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: false, confirm: true });
+        (0, vitest_1.expect)(updateMock).not.toHaveBeenCalled();
+        (0, vitest_1.expect)(createMock).not.toHaveBeenCalled();
+        (0, vitest_1.expect)(normalRun.skippedExisting.events).toBeGreaterThan(0);
+        // 2. --dry-run --force-update: reports diffs, 0 writes
+        const dryDiff = await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: true, confirm: false, forceUpdate: true });
+        (0, vitest_1.expect)(updateMock).not.toHaveBeenCalled();
+        (0, vitest_1.expect)(dryDiff.diffs.length).toBeGreaterThan(0);
+        // 3. --confirm --force-update: applies updates
+        await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: false, confirm: true, forceUpdate: true });
+        (0, vitest_1.expect)(updateMock).toHaveBeenCalled();
+    });
+});
+//# sourceMappingURL=phase2-features.test.js.map

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { formatEatDateTime, formatEatTime } from "@/lib/date";
-import { db } from "@afreqa/core";
+import { db, getAdminDisplayName, isAdminNameUnset } from "@afreqa/core";
 import {
   Users,
   MessageCircle,
@@ -28,7 +28,7 @@ export default async function AdminDashboardPage() {
     placement: string;
     phaseName: string | null;
     createdAt: Date;
-    event: { title: string; slug: string };
+    event: { title: string; slug: string } | null;
   }> = [];
   let recentAuditLogs: Array<{
     id: string;
@@ -87,8 +87,16 @@ export default async function AdminDashboardPage() {
             <span className="text-xs text-afreqa-silver-mid">• Nairobi GMT+3</span>
           </div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-afreqa-chrome-high uppercase tracking-wide">
-            Welcome back, {user.name}
+            Welcome back, {getAdminDisplayName(user.name, user.email)}
           </h1>
+          {isAdminNameUnset(user.name) && (
+            <p className="text-xs text-amber-300 mt-1.5 font-mono">
+              Using email fallback —{" "}
+              <Link href="/admin/profile" className="underline hover:text-white font-bold">
+                Set your display name
+              </Link>
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -201,7 +209,9 @@ export default async function AdminDashboardPage() {
               recentClicks.map((click) => (
                 <div key={click.id} className="py-3 flex items-center justify-between gap-4 text-xs">
                   <div>
-                    <div className="font-semibold text-afreqa-chrome-high">{click.event.title}</div>
+                    <div className="font-semibold text-afreqa-chrome-high">
+                      {click.event?.title ?? "Deleted event"}
+                    </div>
                     <div className="text-[11px] text-afreqa-silver-mid font-mono">
                       Placement: <span className="text-afreqa-teal">{click.placement}</span>
                       {click.phaseName ? ` • ${click.phaseName}` : ""}

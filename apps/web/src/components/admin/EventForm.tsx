@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { parseEventMetadata } from "@/lib/event-metadata";
 import {
+  extractGoogleDriveFolderId,
   formatNairobiDateTimeInput,
   parseNairobiDateTimeInput,
 } from "@afreqa/core/events";
@@ -1152,17 +1153,27 @@ export function EventForm({
         <div className="space-y-2">
           <label className="block text-xs font-mono uppercase text-afreqa-silver flex items-center gap-2">
             <Camera className="w-3.5 h-3.5 text-afreqa-teal" />
-            <span>Night Photos / Google Drive Vault Link</span>
+            <span>Google Drive Photo Folder Link</span>
           </label>
           <input
             type="url"
             value={photosUrl}
             onChange={(e) => setPhotosUrl(e.target.value)}
-            placeholder="https://drive.google.com/drive/folders/... or cloud storage URL"
+            placeholder="https://drive.google.com/drive/folders/..."
             className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/15 text-afreqa-chrome-high text-sm focus:outline-none focus:border-pink-500 transition font-mono"
           />
+          {photosUrl.trim() && extractGoogleDriveFolderId(photosUrl) && (
+            <p className="text-[11px] text-emerald-400 font-mono">
+              Extracted Drive Folder ID: <strong>{extractGoogleDriveFolderId(photosUrl)}</strong>
+            </p>
+          )}
+          {photosUrl.trim() && !extractGoogleDriveFolderId(photosUrl) && (
+            <p className="text-[11px] text-red-400 font-mono">
+              Enter a valid Google Drive folder link (https://drive.google.com/drive/folders/&lt;ID&gt;).
+            </p>
+          )}
           <p className="text-[11px] text-zinc-400 font-mono leading-relaxed">
-            📸 <strong>Visibility Rule:</strong> The Night Photos button and photo vault section will <em>only</em> appear on the public event page if this link has been added AND the event has taken place (past date or Concluded/Passed status). For upcoming gatherings, photo options remain hidden.
+            The Drive folder must be shared as &ldquo;Anyone with the link&rdquo; so the embedded grid loads publicly once the event has taken place.
           </p>
         </div>
 

@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
-import { db } from "@afreqa/core";
+import { db, partitionPastChronicles } from "@afreqa/core";
+import { getMaxPastChronicles } from "@/lib/public-events";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://afreqa.com";
@@ -68,22 +69,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const events = await db.event.findMany({
-      where: { status: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-    });
+    const [events, albums, maxPast] = await Promise.all([
+      db.event.findMany({
+        where: { status: "PUBLISHED" },
+        select: { id: true, slug: true, status: true, date: true, doorsClose: true, isFeatured: true, updatedAt: true },
+      }),
+      db.album.findMany({
+        where: { visibility: "PUBLISHED" },
+        select: { slug: true, updatedAt: true },
+      }),
+      getMaxPastChronicles(),
+    ]);
 
-    const albums = await db.album.findMany({
-      where: { visibility: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-    });
+    const { hiddenPast } = partitionPastChronicles(events, maxPast);
+    const hiddenIds = new Set(hiddenPast.map((e) => e.id));
 
-    const eventRoutes: MetadataRoute.Sitemap = events.map((event) => ({
-      url: `${baseUrl}/events/${event.slug}`,
-      lastModified: event.updatedAt,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    }));
+    const eventRoutes: MetadataRoute.Sitemap = events
+      .filter((event) => !hiddenIds.has(event.id))
+      .map((event) => ({
+        url: `${baseUrl}/events/${event.slug}`,
+        lastModified: event.updatedAt,
+        changeFrequency: "weekly",
+        priority: 0.9,
+      }));
 
     const albumRoutes: MetadataRoute.Sitemap = albums.map((album) => ({
       url: `${baseUrl}/gallery/${album.slug}`,

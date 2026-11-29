@@ -210,3 +210,274 @@ export function isValidHttpsUrl(url: string | null | undefined): boolean {
     return false;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Admin Display Name Helpers
+// ---------------------------------------------------------------------------
+
+const UNSET_ADMIN_NAMES = new Set(["afreqa administrator", "afreqa admin"]);
+
+export function stripControlChars(input: string): string {
+  return input.replace(/[\u0000-\u001F\u007F]/g, "");
+}
+
+export function isAdminNameUnset(name: string | null | undefined): boolean {
+  if (!name) return true;
+  const cleaned = stripControlChars(name).trim();
+  if (!cleaned) return true;
+  return UNSET_ADMIN_NAMES.has(cleaned.toLowerCase());
+}
+
+export function getAdminDisplayName(
+  name: string | null | undefined,
+  email: string | null | undefined,
+): string {
+  if (!isAdminNameUnset(name)) {
+    return stripControlChars(name!).trim();
+  }
+  const emailTrimmed = (email || "").trim();
+  const atIndex = emailTrimmed.indexOf("@");
+  if (atIndex > 0) {
+    return emailTrimmed.slice(0, atIndex);
+  }
+  return emailTrimmed || "Admin";
+}
+
+export function sanitizeDisplayName(
+  input: string,
+): { ok: true; value: string } | { ok: false; error: string } {
+  const cleaned = stripControlChars(input).replace(/\s+/g, " ").trim();
+  if (cleaned.length < 1) {
+    return { ok: false, error: "Display name cannot be empty." };
+  }
+  if (cleaned.length > 80) {
+    return { ok: false, error: "Display name must be 80 characters or fewer." };
+  }
+  if (UNSET_ADMIN_NAMES.has(cleaned.toLowerCase())) {
+    return { ok: false, error: "Please choose a personal display name." };
+  }
+  return { ok: true, value: cleaned };
+}
+
+// ---------------------------------------------------------------------------
+// Google Drive Folder Embed Helpers
+// ---------------------------------------------------------------------------
+
+const DRIVE_FOLDER_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
+
+export function extractGoogleDriveFolderId(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    return null;
+  }
+
+  if (parsed.hostname !== "drive.google.com") {
+    return null;
+  }
+
+  // Matches:
+  // - /drive/folders/<ID>
+  // - /drive/u/0/folders/<ID>
+  // - /drive/mobile/folders/<ID>
+  const pathMatch = parsed.pathname.match(
+    /^\/drive\/(?:u\/\d+\/|mobile\/)?folders\/([a-zA-Z0-9_-]{10,128})(?:\/.*)?$/,
+  );
+  if (pathMatch && pathMatch[1] && DRIVE_FOLDER_ID_REGEX.test(pathMatch[1])) {
+    return pathMatch[1];
+  }
+
+  // Matches: /open?id=<ID> or /embeddedfolderview?id=<ID>
+  if (parsed.pathname === "/open" || parsed.pathname === "/embeddedfolderview") {
+    const idParam = parsed.searchParams.get("id");
+    if (idParam && DRIVE_FOLDER_ID_REGEX.test(idParam)) {
+      return idParam;
+    }
+  }
+
+  return null;
+}
+
+export function buildGoogleDriveEmbedUrl(folderId: string): string {
+  if (!DRIVE_FOLDER_ID_REGEX.test(folderId)) {
+    throw new Error("Invalid Google Drive folder ID");
+  }
+  return `https://drive.google.com/embeddedfolderview?id=${folderId}#grid`;
+}
+
+export function buildGoogleDriveFolderUrl(folderId: string): string {
+  if (!DRIVE_FOLDER_ID_REGEX.test(folderId)) {
+    throw new Error("Invalid Google Drive folder ID");
+  }
+  return `https://drive.google.com/drive/folders/${folderId}`;
+}
+
+// ---------------------------------------------------------------------------
+// Past Chronicles Cap Helpers
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_MAX_PAST_CHRONICLES = 3;
+export const MIN_MAX_PAST_CHRONICLES = 0;
+export const MAX_MAX_PAST_CHRONICLES = 12;
+
+export function parseMaxPastChronicles(value: string | null | undefined): number {
+  if (value === null || value === undefined || value.trim() === "") {
+    return DEFAULT_MAX_PAST_CHRONICLES;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_MAX_PAST_CHRONICLES;
+  }
+  return Math.min(MAX_MAX_PAST_CHRONICLES, Math.max(MIN_MAX_PAST_CHRONICLES, parsed));
+}
+
+export function partitionPastChronicles<T extends EventSelectionInput>(
+  events: T[],
+  maxPast: number,
+  now: Date = new Date(),
+): { visiblePast: T[]; hiddenPast: T[] } {
+  const clamped = Math.min(
+    MAX_MAX_PAST_CHRONICLES,
+    Math.max(MIN_MAX_PAST_CHRONICLES, Math.floor(maxPast)),
+  );
+  const allPast = selectPastChronicles(events, now);
+  return {
+    visiblePast: allPast.slice(0, clamped),
+    hiddenPast: allPast.slice(clamped),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Community "EDM Events This Weekend" Helpers
+// ---------------------------------------------------------------------------
+
+export interface CommunityEventTimingInput {
+  startsAt: Date | string;
+  endsAt?: Date | string | null;
+}
+
+export interface CommunityEventSelectionInput extends CommunityEventTimingInput {
+  id: string;
+  status: string;
+}
+
+export function validateSafeHttpsUrl(
+  rawUrl: string,
+): { ok: true; url: string } | { ok: false; error: string } {
+  const cleaned = stripControlChars(rawUrl).trim();
+  if (!cleaned) {
+    return { ok: false, error: "URL is required." };
+  }
+  if (cleaned.length > 500) {
+    return { ok: false, error: "URL must be 500 characters or fewer." };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return { ok: false, error: "Enter a valid https:// URL." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Only https:// URLs are allowed." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "URLs cannot contain embedded credentials." };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+/**
+ * Returns the Friday 12:00 to Sunday 23:59:59.999 Africa/Nairobi weekend window.
+ * Mon–Thu returns the upcoming weekend; Fri–Sun returns the current weekend.
+ */
+export function getNairobiWeekendWindow(now: Date = new Date()): { start: Date; end: Date } {
+  const nairobi = new Date(now.getTime() + NAIROBI_OFFSET_MS);
+  const day = nairobi.getUTCDay(); // 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat
+  const daysToFriday = day === 0 ? -2 : 5 - day;
+
+  const fridayStartUtcMs =
+    Date.UTC(
+      nairobi.getUTCFullYear(),
+      nairobi.getUTCMonth(),
+      nairobi.getUTCDate() + daysToFriday,
+      12,
+      0,
+      0,
+      0,
+    ) - NAIROBI_OFFSET_MS;
+
+  const sundayEndUtcMs =
+    Date.UTC(
+      nairobi.getUTCFullYear(),
+      nairobi.getUTCMonth(),
+      nairobi.getUTCDate() + daysToFriday + 2,
+      23,
+      59,
+      59,
+      999,
+    ) - NAIROBI_OFFSET_MS;
+
+  return {
+    start: new Date(fridayStartUtcMs),
+    end: new Date(sundayEndUtcMs),
+  };
+}
+
+export function getCommunityEventEndTime(item: CommunityEventTimingInput): Date {
+  if (item.endsAt) {
+    const end = new Date(item.endsAt);
+    if (!Number.isNaN(end.getTime())) {
+      return end;
+    }
+  }
+  const start = new Date(item.startsAt);
+  if (Number.isNaN(start.getTime())) {
+    return new Date(0);
+  }
+  return new Date(start.getTime() + 8 * 60 * 60 * 1000);
+}
+
+export function hasAfreqaWeekendOverlap(
+  events: EventSelectionInput[],
+  window: { start: Date; end: Date },
+): boolean {
+  const winStartMs = window.start.getTime();
+  const winEndMs = window.end.getTime();
+
+  return events.some((e) => {
+    if (e.status !== "PUBLISHED") return false;
+    const startMs = new Date(e.date).getTime();
+    const endMs = getEventEndTime(e).getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) return false;
+    return startMs <= winEndMs && endMs >= winStartMs;
+  });
+}
+
+export function selectWeekendCommunityEvents<T extends CommunityEventSelectionInput>(
+  listings: T[],
+  now: Date = new Date(),
+  limit = 8,
+): T[] {
+  const window = getNairobiWeekendWindow(now);
+  const winStartMs = window.start.getTime();
+  const winEndMs = window.end.getTime();
+  const nowMs = now.getTime();
+
+  return listings
+    .filter((item) => {
+      if (item.status !== "PUBLISHED") return false;
+      const startMs = new Date(item.startsAt).getTime();
+      if (Number.isNaN(startMs)) return false;
+      if (startMs < winStartMs || startMs > winEndMs) return false;
+      return getCommunityEventEndTime(item).getTime() > nowMs;
+    })
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
+    .slice(0, limit);
+}

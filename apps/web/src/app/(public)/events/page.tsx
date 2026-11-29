@@ -7,10 +7,11 @@ import {
   formatNairobiDate,
   getEventEndTime,
   getEventTimingState,
+  partitionPastChronicles,
   resolveMediaUrl,
-  selectPastChronicles,
 } from "@afreqa/core";
-import { parseEventMetadata } from "@/lib/event-metadata";
+import { CommunityWeekendSection } from "@/components/festival/CommunityWeekendSection";
+import { getMaxPastChronicles, getPublicWeekendCommunityListings } from "@/lib/public-events";
 
 export const revalidate = 300;
 
@@ -69,7 +70,11 @@ export default async function EventsPage() {
     .filter((e) => getEventEndTime(e).getTime() > now.getTime())
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const pastEvents = selectPastChronicles(dbEvents, now, 3);
+  const [maxPast, weekendListings] = await Promise.all([
+    getMaxPastChronicles(),
+    getPublicWeekendCommunityListings(dbEvents, now),
+  ]);
+  const { visiblePast: pastEvents } = partitionPastChronicles(dbEvents, maxPast, now);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -208,8 +213,6 @@ export default async function EventsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {pastEvents.map((evt) => {
-              const meta = parseEventMetadata(evt.description, evt.date);
-              const externalPhotosUrl = evt.photosUrl || meta.photosUrl;
               const albumSlug = evt.albums[0]?.slug || null;
               const posterSrc = evt.posterUrl ? resolveMediaUrl(evt.posterUrl) : null;
 
@@ -262,7 +265,7 @@ export default async function EventsPage() {
                       <span>View Chronicle</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
-                    {albumSlug ? (
+                    {albumSlug && (
                       <Link
                         href={`/gallery/${albumSlug}`}
                         className="text-xs font-mono text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
@@ -270,17 +273,7 @@ export default async function EventsPage() {
                         <span>Gallery Album</span>
                         <ArrowUpRight className="w-3 h-3" />
                       </Link>
-                    ) : externalPhotosUrl ? (
-                      <a
-                        href={externalPhotosUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-mono text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
-                      >
-                        <span>Night Photos</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </a>
-                    ) : null}
+                    )}
                   </div>
                 </div>
               );
@@ -288,6 +281,8 @@ export default async function EventsPage() {
           </div>
         )}
       </section>
+
+      <CommunityWeekendSection listings={weekendListings} />
     </div>
   );
 }

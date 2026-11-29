@@ -3,14 +3,20 @@ import Image from "next/image";
 import { requireAuth } from "@/lib/auth";
 import {
   db,
+  DEFAULT_MAX_PAST_CHRONICLES,
   formatNairobiDate,
   getEventTimingState,
+  parseMaxPastChronicles,
+  partitionPastChronicles,
   resolveMediaUrl,
 } from "@afreqa/core";
 import { Plus, Calendar, MapPin, Ticket, ExternalLink, Edit2 } from "lucide-react";
+import { DeleteEventButton } from "@/components/admin/DeleteEventButton";
 
 export default async function AdminEventsPage() {
-  await requireAuth("events:read");
+  const user = await requireAuth("events:read");
+  const canDelete = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  let maxPast = DEFAULT_MAX_PAST_CHRONICLES;
 
   let events: Array<{
     id: string;
@@ -23,20 +29,40 @@ export default async function AdminEventsPage() {
     isFeatured: boolean;
     posterUrl: string | null;
     ticketPhases: Array<{ id: string; name: string; status: string; priceKes: number | null }>;
-    _count: { clickEvents: number };
+    _count: {
+      clickEvents: number;
+      lineup: number;
+      albums: number;
+      mediaAssets: number;
+    };
   }> = [];
 
   try {
-    events = await db.event.findMany({
-      orderBy: { date: "desc" },
-      include: {
-        ticketPhases: { orderBy: { sortOrder: "asc" } },
-        _count: { select: { clickEvents: true } },
-      },
-    });
+    const [dbEvents, maxPastSetting] = await Promise.all([
+      db.event.findMany({
+        orderBy: { date: "desc" },
+        include: {
+          ticketPhases: { orderBy: { sortOrder: "asc" } },
+          _count: {
+            select: {
+              clickEvents: true,
+              lineup: true,
+              albums: true,
+              mediaAssets: true,
+            },
+          },
+        },
+      }),
+      db.siteSetting.findUnique({ where: { key: "chronicles.maxPast" } }),
+    ]);
+    events = dbEvents;
+    maxPast = parseMaxPastChronicles(maxPastSetting?.value);
   } catch {
     // If DB offline
   }
+
+  const { hiddenPast } = partitionPastChronicles(events, maxPast);
+  const hiddenIds = new Set(hiddenPast.map((e) => e.id));
 
   return (
     <div className="space-y-6">
@@ -163,6 +189,11 @@ export default async function AdminEventsPage() {
                             Featured
                           </span>
                         )}
+                        {hiddenIds.has(event.id) && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-zinc-800 border border-zinc-600/50 text-zinc-300">
+                            Hidden (older than newest {maxPast})
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -209,6 +240,19 @@ export default async function AdminEventsPage() {
                           <Edit2 className="w-3 h-3" />
                           <span>Edit</span>
                         </Link>
+                        {canDelete && (event.status === "DRAFT" || timing === "PAST") && (
+                          <DeleteEventButton
+                            eventId={event.id}
+                            eventTitle={event.title}
+                            counts={{
+                              ticketPhases: event.ticketPhases.length,
+                              lineup: event._count.lineup,
+                              albums: event._count.albums,
+                              mediaAssets: event._count.mediaAssets,
+                              clickEvents: event._count.clickEvents,
+                            }}
+                          />
+                        )}
                       </div>
                     </td>
                   </tr>

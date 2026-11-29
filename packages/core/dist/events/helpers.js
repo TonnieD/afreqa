@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NAIROBI_OFFSET_MS = exports.NAIROBI_TIMEZONE = void 0;
+exports.MAX_MAX_PAST_CHRONICLES = exports.MIN_MAX_PAST_CHRONICLES = exports.DEFAULT_MAX_PAST_CHRONICLES = exports.NAIROBI_OFFSET_MS = exports.NAIROBI_TIMEZONE = void 0;
 exports.getEventEndTime = getEventEndTime;
 exports.getEventTimingState = getEventTimingState;
 exports.selectHeroEvent = selectHeroEvent;
@@ -10,6 +10,20 @@ exports.formatNairobiDateTimeInput = formatNairobiDateTimeInput;
 exports.parseNairobiDateTimeInput = parseNairobiDateTimeInput;
 exports.formatNairobiDate = formatNairobiDate;
 exports.isValidHttpsUrl = isValidHttpsUrl;
+exports.stripControlChars = stripControlChars;
+exports.isAdminNameUnset = isAdminNameUnset;
+exports.getAdminDisplayName = getAdminDisplayName;
+exports.sanitizeDisplayName = sanitizeDisplayName;
+exports.extractGoogleDriveFolderId = extractGoogleDriveFolderId;
+exports.buildGoogleDriveEmbedUrl = buildGoogleDriveEmbedUrl;
+exports.buildGoogleDriveFolderUrl = buildGoogleDriveFolderUrl;
+exports.parseMaxPastChronicles = parseMaxPastChronicles;
+exports.partitionPastChronicles = partitionPastChronicles;
+exports.validateSafeHttpsUrl = validateSafeHttpsUrl;
+exports.getNairobiWeekendWindow = getNairobiWeekendWindow;
+exports.getCommunityEventEndTime = getCommunityEventEndTime;
+exports.hasAfreqaWeekendOverlap = hasAfreqaWeekendOverlap;
+exports.selectWeekendCommunityEvents = selectWeekendCommunityEvents;
 exports.NAIROBI_TIMEZONE = "Africa/Nairobi";
 exports.NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000;
 /**
@@ -154,5 +168,201 @@ function isValidHttpsUrl(url) {
     catch {
         return false;
     }
+}
+// ---------------------------------------------------------------------------
+// Admin Display Name Helpers
+// ---------------------------------------------------------------------------
+const UNSET_ADMIN_NAMES = new Set(["afreqa administrator", "afreqa admin"]);
+function stripControlChars(input) {
+    return input.replace(/[\u0000-\u001F\u007F]/g, "");
+}
+function isAdminNameUnset(name) {
+    if (!name)
+        return true;
+    const cleaned = stripControlChars(name).trim();
+    if (!cleaned)
+        return true;
+    return UNSET_ADMIN_NAMES.has(cleaned.toLowerCase());
+}
+function getAdminDisplayName(name, email) {
+    if (!isAdminNameUnset(name)) {
+        return stripControlChars(name).trim();
+    }
+    const emailTrimmed = (email || "").trim();
+    const atIndex = emailTrimmed.indexOf("@");
+    if (atIndex > 0) {
+        return emailTrimmed.slice(0, atIndex);
+    }
+    return emailTrimmed || "Admin";
+}
+function sanitizeDisplayName(input) {
+    const cleaned = stripControlChars(input).replace(/\s+/g, " ").trim();
+    if (cleaned.length < 1) {
+        return { ok: false, error: "Display name cannot be empty." };
+    }
+    if (cleaned.length > 80) {
+        return { ok: false, error: "Display name must be 80 characters or fewer." };
+    }
+    if (UNSET_ADMIN_NAMES.has(cleaned.toLowerCase())) {
+        return { ok: false, error: "Please choose a personal display name." };
+    }
+    return { ok: true, value: cleaned };
+}
+// ---------------------------------------------------------------------------
+// Google Drive Folder Embed Helpers
+// ---------------------------------------------------------------------------
+const DRIVE_FOLDER_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
+function extractGoogleDriveFolderId(rawUrl) {
+    if (!rawUrl || !rawUrl.trim())
+        return null;
+    const trimmed = rawUrl.trim();
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    }
+    catch {
+        return null;
+    }
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+        return null;
+    }
+    if (parsed.hostname !== "drive.google.com") {
+        return null;
+    }
+    // Matches:
+    // - /drive/folders/<ID>
+    // - /drive/u/0/folders/<ID>
+    // - /drive/mobile/folders/<ID>
+    const pathMatch = parsed.pathname.match(/^\/drive\/(?:u\/\d+\/|mobile\/)?folders\/([a-zA-Z0-9_-]{10,128})(?:\/.*)?$/);
+    if (pathMatch && pathMatch[1] && DRIVE_FOLDER_ID_REGEX.test(pathMatch[1])) {
+        return pathMatch[1];
+    }
+    // Matches: /open?id=<ID> or /embeddedfolderview?id=<ID>
+    if (parsed.pathname === "/open" || parsed.pathname === "/embeddedfolderview") {
+        const idParam = parsed.searchParams.get("id");
+        if (idParam && DRIVE_FOLDER_ID_REGEX.test(idParam)) {
+            return idParam;
+        }
+    }
+    return null;
+}
+function buildGoogleDriveEmbedUrl(folderId) {
+    if (!DRIVE_FOLDER_ID_REGEX.test(folderId)) {
+        throw new Error("Invalid Google Drive folder ID");
+    }
+    return `https://drive.google.com/embeddedfolderview?id=${folderId}#grid`;
+}
+function buildGoogleDriveFolderUrl(folderId) {
+    if (!DRIVE_FOLDER_ID_REGEX.test(folderId)) {
+        throw new Error("Invalid Google Drive folder ID");
+    }
+    return `https://drive.google.com/drive/folders/${folderId}`;
+}
+// ---------------------------------------------------------------------------
+// Past Chronicles Cap Helpers
+// ---------------------------------------------------------------------------
+exports.DEFAULT_MAX_PAST_CHRONICLES = 3;
+exports.MIN_MAX_PAST_CHRONICLES = 0;
+exports.MAX_MAX_PAST_CHRONICLES = 12;
+function parseMaxPastChronicles(value) {
+    if (value === null || value === undefined || value.trim() === "") {
+        return exports.DEFAULT_MAX_PAST_CHRONICLES;
+    }
+    const parsed = Number.parseInt(value.trim(), 10);
+    if (!Number.isFinite(parsed)) {
+        return exports.DEFAULT_MAX_PAST_CHRONICLES;
+    }
+    return Math.min(exports.MAX_MAX_PAST_CHRONICLES, Math.max(exports.MIN_MAX_PAST_CHRONICLES, parsed));
+}
+function partitionPastChronicles(events, maxPast, now = new Date()) {
+    const clamped = Math.min(exports.MAX_MAX_PAST_CHRONICLES, Math.max(exports.MIN_MAX_PAST_CHRONICLES, Math.floor(maxPast)));
+    const allPast = selectPastChronicles(events, now);
+    return {
+        visiblePast: allPast.slice(0, clamped),
+        hiddenPast: allPast.slice(clamped),
+    };
+}
+function validateSafeHttpsUrl(rawUrl) {
+    const cleaned = stripControlChars(rawUrl).trim();
+    if (!cleaned) {
+        return { ok: false, error: "URL is required." };
+    }
+    if (cleaned.length > 500) {
+        return { ok: false, error: "URL must be 500 characters or fewer." };
+    }
+    let parsed;
+    try {
+        parsed = new URL(cleaned);
+    }
+    catch {
+        return { ok: false, error: "Enter a valid https:// URL." };
+    }
+    if (parsed.protocol !== "https:") {
+        return { ok: false, error: "Only https:// URLs are allowed." };
+    }
+    if (parsed.username || parsed.password) {
+        return { ok: false, error: "URLs cannot contain embedded credentials." };
+    }
+    return { ok: true, url: parsed.toString() };
+}
+/**
+ * Returns the Friday 12:00 to Sunday 23:59:59.999 Africa/Nairobi weekend window.
+ * Mon–Thu returns the upcoming weekend; Fri–Sun returns the current weekend.
+ */
+function getNairobiWeekendWindow(now = new Date()) {
+    const nairobi = new Date(now.getTime() + exports.NAIROBI_OFFSET_MS);
+    const day = nairobi.getUTCDay(); // 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat
+    const daysToFriday = day === 0 ? -2 : 5 - day;
+    const fridayStartUtcMs = Date.UTC(nairobi.getUTCFullYear(), nairobi.getUTCMonth(), nairobi.getUTCDate() + daysToFriday, 12, 0, 0, 0) - exports.NAIROBI_OFFSET_MS;
+    const sundayEndUtcMs = Date.UTC(nairobi.getUTCFullYear(), nairobi.getUTCMonth(), nairobi.getUTCDate() + daysToFriday + 2, 23, 59, 59, 999) - exports.NAIROBI_OFFSET_MS;
+    return {
+        start: new Date(fridayStartUtcMs),
+        end: new Date(sundayEndUtcMs),
+    };
+}
+function getCommunityEventEndTime(item) {
+    if (item.endsAt) {
+        const end = new Date(item.endsAt);
+        if (!Number.isNaN(end.getTime())) {
+            return end;
+        }
+    }
+    const start = new Date(item.startsAt);
+    if (Number.isNaN(start.getTime())) {
+        return new Date(0);
+    }
+    return new Date(start.getTime() + 8 * 60 * 60 * 1000);
+}
+function hasAfreqaWeekendOverlap(events, window) {
+    const winStartMs = window.start.getTime();
+    const winEndMs = window.end.getTime();
+    return events.some((e) => {
+        if (e.status !== "PUBLISHED")
+            return false;
+        const startMs = new Date(e.date).getTime();
+        const endMs = getEventEndTime(e).getTime();
+        if (Number.isNaN(startMs) || Number.isNaN(endMs))
+            return false;
+        return startMs <= winEndMs && endMs >= winStartMs;
+    });
+}
+function selectWeekendCommunityEvents(listings, now = new Date(), limit = 8) {
+    const window = getNairobiWeekendWindow(now);
+    const winStartMs = window.start.getTime();
+    const winEndMs = window.end.getTime();
+    const nowMs = now.getTime();
+    return listings
+        .filter((item) => {
+        if (item.status !== "PUBLISHED")
+            return false;
+        const startMs = new Date(item.startsAt).getTime();
+        if (Number.isNaN(startMs))
+            return false;
+        if (startMs < winStartMs || startMs > winEndMs)
+            return false;
+        return getCommunityEventEndTime(item).getTime() > nowMs;
+    })
+        .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
+        .slice(0, limit);
 }
 //# sourceMappingURL=helpers.js.map

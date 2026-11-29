@@ -207,8 +207,8 @@ model EventArtist {
 // Hybrid Ticketing click tracking
 model ClickEvent {
   id          String   @id @default(cuid())
-  eventId     String
-  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String?
+  event       Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
   placement   String   // e.g. "hero", "phase_strip", "event_detail"
   phaseName   String?  // e.g. "Early Bird"
   utmSource   String?
@@ -360,6 +360,7 @@ model Album {
   description        String?
   coverUrl           String?
   coverBlur          String?
+  photosUrl          String?
   visibility         AlbumVisibility    @default(DRAFT)
   downloadProtection DownloadProtection @default(DETERRENT)
   sortOrder          Int                @default(0)
@@ -659,5 +660,29 @@ model RateLimitEntry {
   updatedAt DateTime @updatedAt
 
   @@index([resetAt])
+}
+
+// ----------------------------------------------------
+// 10. COMMUNITY EDM LISTINGS ("EDM EVENTS THIS WEEKEND")
+// ----------------------------------------------------
+
+model CommunityEvent {
+  id          String      @id @default(cuid())
+  title       String      @db.VarChar(120)
+  organiser   String      @db.VarChar(80)
+  venueName   String
+  area        String
+  startsAt    DateTime
+  endsAt      DateTime?
+  genres      String?
+  priceNote   String?
+  linkUrl     String
+  status      EventStatus @default(DRAFT)
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status, startsAt])
+  @@index([startsAt])
 }
 

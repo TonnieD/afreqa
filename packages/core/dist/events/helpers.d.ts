@@ -60,4 +60,54 @@ export declare function formatNairobiDateTimeInput(date: Date | string): string;
 export declare function parseNairobiDateTimeInput(value: string): Date;
 export declare function formatNairobiDate(date: Date | string, options?: Intl.DateTimeFormatOptions): string;
 export declare function isValidHttpsUrl(url: string | null | undefined): boolean;
+export declare function stripControlChars(input: string): string;
+export declare function isAdminNameUnset(name: string | null | undefined): boolean;
+export declare function getAdminDisplayName(name: string | null | undefined, email: string | null | undefined): string;
+export declare function sanitizeDisplayName(input: string): {
+    ok: true;
+    value: string;
+} | {
+    ok: false;
+    error: string;
+};
+export declare function extractGoogleDriveFolderId(rawUrl: string | null | undefined): string | null;
+export declare function buildGoogleDriveEmbedUrl(folderId: string): string;
+export declare function buildGoogleDriveFolderUrl(folderId: string): string;
+export declare const DEFAULT_MAX_PAST_CHRONICLES = 3;
+export declare const MIN_MAX_PAST_CHRONICLES = 0;
+export declare const MAX_MAX_PAST_CHRONICLES = 12;
+export declare function parseMaxPastChronicles(value: string | null | undefined): number;
+export declare function partitionPastChronicles<T extends EventSelectionInput>(events: T[], maxPast: number, now?: Date): {
+    visiblePast: T[];
+    hiddenPast: T[];
+};
+export interface CommunityEventTimingInput {
+    startsAt: Date | string;
+    endsAt?: Date | string | null;
+}
+export interface CommunityEventSelectionInput extends CommunityEventTimingInput {
+    id: string;
+    status: string;
+}
+export declare function validateSafeHttpsUrl(rawUrl: string): {
+    ok: true;
+    url: string;
+} | {
+    ok: false;
+    error: string;
+};
+/**
+ * Returns the Friday 12:00 to Sunday 23:59:59.999 Africa/Nairobi weekend window.
+ * Mon–Thu returns the upcoming weekend; Fri–Sun returns the current weekend.
+ */
+export declare function getNairobiWeekendWindow(now?: Date): {
+    start: Date;
+    end: Date;
+};
+export declare function getCommunityEventEndTime(item: CommunityEventTimingInput): Date;
+export declare function hasAfreqaWeekendOverlap(events: EventSelectionInput[], window: {
+    start: Date;
+    end: Date;
+}): boolean;
+export declare function selectWeekendCommunityEvents<T extends CommunityEventSelectionInput>(listings: T[], now?: Date, limit?: number): T[];
 //# sourceMappingURL=helpers.d.ts.map

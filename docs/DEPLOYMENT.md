@@ -106,14 +106,14 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
    ```
 5. **Provision Super Admin, Seed Operational Content (Dry-Run First), & Verify**:
    ```powershell
-   # 1. Preview operational seed counts (0 writes)
+   # 1. Preview operational seed counts (0 writes; insert-if-missing)
    pnpm --filter @afreqa/core seed:operational --dry-run
 
-   # 2. Apply operational seed (events, artists, phases, FAQs, partners, settings — never touches users/subscribers/merch)
+   # 2. Apply operational seed (insert-if-missing — never overwrites admin edits unless --force-update is passed)
    pnpm --filter @afreqa/core seed:operational --confirm
 
    # 3. Provision Super Admin & verify dual-role schema
-   pnpm --filter @afreqa/core create-admin --email="ops@afreqa.com" --role="SUPER_ADMIN"
+   pnpm --filter @afreqa/core create-admin --email="ops@afreqa.com" --name="Your Name" --role="SUPER_ADMIN"
    pnpm --filter @afreqa/core neon:verify
    ```
 
@@ -149,7 +149,7 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
   ```
   Confirm `200 OK` JSON response (`ok: true`) and confirm unauthenticated/query-string requests return `401`.
 - [ ] **Neon Cold-Start Check**: Wait 5+ minutes for Neon compute to suspend to zero, then load `/events` and submit a form -> confirm `withColdStartRetry` recovers cleanly.
-- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, YouTube/Vimeo, Google Maps, Google Fonts).
+- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, `/events/[slug]`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, `https://drive.google.com` in `frame-src`, YouTube/Vimeo, Google Maps, Google Fonts).
 
 ---
 

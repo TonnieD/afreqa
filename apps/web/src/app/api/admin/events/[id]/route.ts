@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
 import {
   db,
+  extractGoogleDriveFolderId,
   getEventEndTime,
+  getEventTimingState,
   hasPermission,
-  isValidHttpsUrl,
   recordAuditLog,
 } from "@afreqa/core";
 
@@ -75,9 +76,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       lineup,
     } = body;
 
-    if (!isValidHttpsUrl(photosUrl)) {
+    if (photosUrl && String(photosUrl).trim() && !extractGoogleDriveFolderId(String(photosUrl))) {
       return NextResponse.json(
-        { error: "External photosUrl must be a valid https:// URL." },
+        { error: "Enter a valid Google Drive folder link (https://drive.google.com/drive/folders/...)." },
         { status: 400 }
       );
     }
@@ -224,16 +225,52 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const originError = assertSameOrigin(req);
   if (originError) return originError;
-  const user = await getSessionUser();
-  if (!user || !hasPermission(user.role, "events:write")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await getSessionUser(req);
+  if (!user || (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN")) {
+    return NextResponse.json({ error: "Forbidden: SUPER_ADMIN or ADMIN role required" }, { status: 403 });
   }
 
   const { id } = await params;
 
   try {
-    const event = await db.event.delete({
-      where: { id },
+    const existing = await db.event.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    }
+
+    const timing = getEventTimingState(existing);
+    if (existing.status !== "DRAFT" && timing !== "PAST") {
+      return NextResponse.json(
+        { error: "Cannot delete an upcoming or live event. Unpublish it to DRAFT first." },
+        { status: 400 },
+      );
+    }
+
+    const body = (await req.json().catch(() => ({}))) as { confirmTitle?: string };
+    if (body.confirmTitle !== existing.title) {
+      return NextResponse.json(
+        { error: "Confirmation title does not match the event title." },
+        { status: 400 },
+      );
+    }
+
+    const counts = await db.$transaction(async (tx) => {
+      const [ticketPhases, eventArtists, albums, mediaAssets, clickEvents] = await Promise.all([
+        tx.ticketPhase.count({ where: { eventId: id } }),
+        tx.eventArtist.count({ where: { eventId: id } }),
+        tx.album.count({ where: { eventId: id } }),
+        tx.mediaAsset.count({ where: { eventId: id } }),
+        tx.clickEvent.count({ where: { eventId: id } }),
+      ]);
+
+      await tx.album.updateMany({ where: { eventId: id }, data: { eventId: null } });
+      await tx.mediaAsset.updateMany({ where: { eventId: id }, data: { eventId: null } });
+      await tx.clickEvent.updateMany({ where: { eventId: id }, data: { eventId: null } });
+      await tx.ticketPhase.deleteMany({ where: { eventId: id } });
+      await tx.eventArtist.deleteMany({ where: { eventId: id } });
+      await tx.event.delete({ where: { id } });
+
+      return { ticketPhases, eventArtists, albums, mediaAssets, clickEvents };
     });
 
     await recordAuditLog({
@@ -242,7 +279,20 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       action: "EVENT_DELETE",
       resource: "Event",
       resourceId: id,
-      payload: { title: event.title },
+      payload: {
+        eventId: id,
+        slug: existing.slug,
+        title: existing.title,
+        deletedCounts: {
+          ticketPhases: counts.ticketPhases,
+          eventArtists: counts.eventArtists,
+        },
+        unlinkedCounts: {
+          albums: counts.albums,
+          mediaAssets: counts.mediaAssets,
+          clickEvents: counts.clickEvents,
+        },
+      },
     });
 
     try {
@@ -250,14 +300,14 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       revalidatePath("/events");
       revalidatePath("/gallery");
       revalidatePath("/sitemap.xml");
-      if (event.slug) {
-        revalidatePath(`/events/${event.slug}`);
+      if (existing.slug) {
+        revalidatePath(`/events/${existing.slug}`);
       }
     } catch {
       // safe fallback
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, counts });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to delete event";
     return NextResponse.json({ error: msg }, { status: 500 });

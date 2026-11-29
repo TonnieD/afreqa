@@ -2,6 +2,7 @@ import readline from "node:readline";
 import { PrismaClient, Role } from "../../generated/prisma/index.js";
 import { hashPassword } from "../auth/password.js";
 import { recordAuditLog } from "../auth/audit.js";
+import { getAdminDisplayName, sanitizeDisplayName } from "../events/helpers.js";
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -71,7 +72,22 @@ async function main() {
     process.exit(1);
   }
 
-  const name = (getArg("name") || process.env.ADMIN_NAME || "Afreqa Administrator").trim();
+  const defaultLocalPart = getAdminDisplayName(null, email);
+  const rawName =
+    getArg("name") ??
+    process.env.ADMIN_NAME ??
+    (await promptLine(`Admin display name [${defaultLocalPart}]: `));
+
+  const trimmedName = rawName.trim();
+  let name = defaultLocalPart;
+  if (trimmedName) {
+    const validated = sanitizeDisplayName(trimmedName);
+    if (!validated.ok) {
+      console.error(`Error: ${validated.error}`);
+      process.exit(1);
+    }
+    name = validated.value;
+  }
   const roleInput = (getArg("role") || "SUPER_ADMIN").toUpperCase();
   const validRoles: Role[] = [Role.SUPER_ADMIN, Role.ADMIN, Role.EDITOR, Role.SUPPORT];
   const role = validRoles.includes(roleInput as Role) ? (roleInput as Role) : Role.SUPER_ADMIN;

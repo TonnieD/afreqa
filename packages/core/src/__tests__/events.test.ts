@@ -159,13 +159,14 @@ describe("Event Timing, Hero Selection, Past Chronicles & CTA Helpers", () => {
 describe("Operational Seed & Migration Guardrails", () => {
   it("runOperationalSeed refuses without --confirm and performs 0 writes on --dry-run", async () => {
     const mockPrisma = {
-      siteSetting: { upsert: vi.fn() },
-      artist: { upsert: vi.fn() },
-      event: { upsert: vi.fn() },
-      ticketPhase: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
-      eventArtist: { upsert: vi.fn() },
-      faqItem: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
-      partner: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+      siteSetting: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+      artist: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+      event: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+      ticketPhase: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
+      eventArtist: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+      album: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+      faqItem: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
+      partner: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
     };
 
     await expect(
@@ -175,31 +176,34 @@ describe("Operational Seed & Migration Guardrails", () => {
     const dry = await runOperationalSeed(mockPrisma as never, { dryRun: true, confirm: false });
     expect(dry.dryRun).toBe(true);
     expect(dry.counts).toEqual({
-      siteSettings: 3,
+      siteSettings: 5,
       artists: 9,
       events: 3,
       ticketPhases: 5,
       eventArtists: 9,
+      albums: 1,
       faqs: 5,
       partners: 3,
     });
-    expect(mockPrisma.event.upsert).not.toHaveBeenCalled();
-    expect(mockPrisma.artist.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.event.create).not.toHaveBeenCalled();
+    expect(mockPrisma.artist.create).not.toHaveBeenCalled();
   });
 
-  it("runOperationalSeed --confirm upserts idempotently without touching User/Subscriber/Merch", async () => {
-    const upsertEvent = vi.fn().mockResolvedValue({ id: "evt-1" });
-    const upsertArtist = vi.fn().mockResolvedValue({ id: "art-1" });
+  it("runOperationalSeed --confirm inserts missing rows idempotently without touching User/Subscriber/Merch", async () => {
+    const createEvent = vi.fn().mockResolvedValue({ id: "evt-1" });
+    const createArtist = vi.fn().mockResolvedValue({ id: "art-1" });
+    const createAlbum = vi.fn().mockResolvedValue({ id: "alb-1" });
     const mockPrisma = {
-      siteSetting: { upsert: vi.fn().mockResolvedValue({}) },
-      artist: { upsert: upsertArtist },
-      event: { upsert: upsertEvent },
+      siteSetting: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}), update: vi.fn() },
+      artist: { findUnique: vi.fn().mockResolvedValue(null), create: createArtist, update: vi.fn() },
+      event: { findUnique: vi.fn().mockResolvedValue(null), create: createEvent, update: vi.fn() },
       ticketPhase: {
         findFirst: vi.fn().mockResolvedValue(null),
         update: vi.fn(),
         create: vi.fn().mockResolvedValue({}),
       },
-      eventArtist: { upsert: vi.fn().mockResolvedValue({}) },
+      eventArtist: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}), update: vi.fn() },
+      album: { findUnique: vi.fn().mockResolvedValue(null), create: createAlbum, update: vi.fn() },
       faqItem: {
         findFirst: vi.fn().mockResolvedValue(null),
         update: vi.fn(),
@@ -214,8 +218,9 @@ describe("Operational Seed & Migration Guardrails", () => {
 
     const res = await runOperationalSeed(mockPrisma as never, { dryRun: false, confirm: true });
     expect(res.dryRun).toBe(false);
-    expect(upsertEvent).toHaveBeenCalledTimes(3);
-    expect(upsertArtist).toHaveBeenCalledTimes(9);
+    expect(createEvent).toHaveBeenCalledTimes(3);
+    expect(createArtist).toHaveBeenCalledTimes(9);
+    expect(createAlbum).toHaveBeenCalledTimes(1);
   });
 
   it("event CMS migration migrates HTML comment flags and cleans Event.description", () => {

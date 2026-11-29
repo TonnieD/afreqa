@@ -6,18 +6,33 @@ import {
 } from "@afreqa/core";
 import { requireAuth } from "@/lib/auth";
 import { GalleryUploader } from "@/components/admin/GalleryUploader";
+import { AlbumManager } from "@/components/admin/AlbumManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminGalleryPage() {
   await requireAuth("gallery:write");
 
-  const [photoCount, albumCount, albums, recentAssets] = await Promise.all([
+  const [photoCount, albumCount, albums, events, recentAssets] = await Promise.all([
     db.mediaAsset.count({ where: { type: "PHOTO" } }),
     db.album.count(),
     db.album.findMany({
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        coverUrl: true,
+        photosUrl: true,
+        eventId: true,
+        visibility: true,
+        _count: { select: { media: true } },
+      },
       orderBy: { sortOrder: "asc" },
+    }),
+    db.event.findMany({
+      select: { id: true, title: true },
+      orderBy: { date: "desc" },
     }),
     db.mediaAsset.findMany({
       where: { type: "PHOTO", status: "READY" },
@@ -77,10 +92,25 @@ export default async function AdminGalleryPage() {
         </div>
       </div>
 
+      <AlbumManager
+        initialAlbums={albums.map((a) => ({
+          id: a.id,
+          title: a.title,
+          slug: a.slug,
+          description: a.description,
+          coverUrl: a.coverUrl,
+          photosUrl: a.photosUrl,
+          eventId: a.eventId,
+          visibility: a.visibility,
+          mediaCount: a._count.media,
+        }))}
+        events={events}
+      />
+
       <GalleryUploader
         initialCap={cap}
         driver={driver}
-        albums={albums}
+        albums={albums.map((a) => ({ id: a.id, title: a.title }))}
         initialPhotos={initialPhotos}
       />
     </div>

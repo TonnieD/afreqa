@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { db, resolveMediaUrl } from "@afreqa/core";
-import { ShieldAlert, ArrowLeft, Camera, Film, ArrowUpRight, FolderHeart, DownloadCloud } from "lucide-react";
+import { db, extractGoogleDriveFolderId, resolveMediaUrl } from "@afreqa/core";
+import { ShieldAlert, ArrowLeft, Camera, Film, FolderHeart, ArrowUpRight } from "lucide-react";
 import { AlbumView } from "@/components/media/AlbumView";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
+import { DriveFolderEmbed } from "@/components/media/DriveFolderEmbed";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
 export const revalidate = 300;
@@ -62,7 +63,9 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
     });
 
     if (dbAlbum && dbAlbum.visibility === "PUBLISHED") {
-      if (dbAlbum.event) {
+      if (dbAlbum.photosUrl) {
+        photosUrl = dbAlbum.photosUrl;
+      } else if (dbAlbum.event) {
         const meta = parseEventMetadata(dbAlbum.event.description, dbAlbum.event.date);
         photosUrl = dbAlbum.event.photosUrl || meta.photosUrl;
       }
@@ -109,6 +112,8 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
     notFound();
   }
 
+  const driveFolderId = extractGoogleDriveFolderId(photosUrl);
+
   return (
     <div className="space-y-12 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
       {/* Back button & Header */}
@@ -141,37 +146,10 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
           )}
         </div>
 
-        {/* External High-Res Drive / Cloud Photos Vault - Only when photos link has been added */}
-        {photosUrl && (
-          <div className="mt-6 rounded-2xl bg-gradient-to-r from-[#0f1117] via-[#151926] to-[#0f1117] border border-pink-500/30 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-2xl">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-pink-500/15 text-pink-400 flex items-center justify-center shrink-0 border border-pink-500/30 shadow-inner">
-                <FolderHeart className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="font-display font-bold text-base sm:text-lg text-white">
-                    Official Night Photography Vault
-                  </h4>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-pink-500/20 text-pink-300 border border-pink-500/30">
-                    Live Photos
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-300 max-w-xl">
-                  Browse, download, and share full uncompressed high-resolution event photography from this gathering.
-                </p>
-              </div>
-            </div>
-            <a
-              href={photosUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-pink-950/30 transition-all shrink-0 active:scale-95"
-            >
-              <DownloadCloud className="w-4 h-4" />
-              <span>Open Photo Vault</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </a>
+        {/* Embedded Google Drive Photos Grid */}
+        {driveFolderId && (
+          <div className="mt-6">
+            <DriveFolderEmbed folderId={driveFolderId} title={albumData.title} />
           </div>
         )}
       </div>

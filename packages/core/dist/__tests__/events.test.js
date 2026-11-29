@@ -132,42 +132,46 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
 (0, vitest_1.describe)("Operational Seed & Migration Guardrails", () => {
     (0, vitest_1.it)("runOperationalSeed refuses without --confirm and performs 0 writes on --dry-run", async () => {
         const mockPrisma = {
-            siteSetting: { upsert: vitest_1.vi.fn() },
-            artist: { upsert: vitest_1.vi.fn() },
-            event: { upsert: vitest_1.vi.fn() },
-            ticketPhase: { findFirst: vitest_1.vi.fn(), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
-            eventArtist: { upsert: vitest_1.vi.fn() },
-            faqItem: { findFirst: vitest_1.vi.fn(), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
-            partner: { findFirst: vitest_1.vi.fn(), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
+            siteSetting: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
+            artist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
+            event: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
+            ticketPhase: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
+            eventArtist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
+            album: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
+            faqItem: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
+            partner: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
         };
         await (0, vitest_1.expect)((0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: false, confirm: false })).rejects.toThrow(/--confirm/);
         const dry = await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: true, confirm: false });
         (0, vitest_1.expect)(dry.dryRun).toBe(true);
         (0, vitest_1.expect)(dry.counts).toEqual({
-            siteSettings: 3,
+            siteSettings: 5,
             artists: 9,
             events: 3,
             ticketPhases: 5,
             eventArtists: 9,
+            albums: 1,
             faqs: 5,
             partners: 3,
         });
-        (0, vitest_1.expect)(mockPrisma.event.upsert).not.toHaveBeenCalled();
-        (0, vitest_1.expect)(mockPrisma.artist.upsert).not.toHaveBeenCalled();
+        (0, vitest_1.expect)(mockPrisma.event.create).not.toHaveBeenCalled();
+        (0, vitest_1.expect)(mockPrisma.artist.create).not.toHaveBeenCalled();
     });
-    (0, vitest_1.it)("runOperationalSeed --confirm upserts idempotently without touching User/Subscriber/Merch", async () => {
-        const upsertEvent = vitest_1.vi.fn().mockResolvedValue({ id: "evt-1" });
-        const upsertArtist = vitest_1.vi.fn().mockResolvedValue({ id: "art-1" });
+    (0, vitest_1.it)("runOperationalSeed --confirm inserts missing rows idempotently without touching User/Subscriber/Merch", async () => {
+        const createEvent = vitest_1.vi.fn().mockResolvedValue({ id: "evt-1" });
+        const createArtist = vitest_1.vi.fn().mockResolvedValue({ id: "art-1" });
+        const createAlbum = vitest_1.vi.fn().mockResolvedValue({ id: "alb-1" });
         const mockPrisma = {
-            siteSetting: { upsert: vitest_1.vi.fn().mockResolvedValue({}) },
-            artist: { upsert: upsertArtist },
-            event: { upsert: upsertEvent },
+            siteSetting: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn().mockResolvedValue({}), update: vitest_1.vi.fn() },
+            artist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: createArtist, update: vitest_1.vi.fn() },
+            event: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: createEvent, update: vitest_1.vi.fn() },
             ticketPhase: {
                 findFirst: vitest_1.vi.fn().mockResolvedValue(null),
                 update: vitest_1.vi.fn(),
                 create: vitest_1.vi.fn().mockResolvedValue({}),
             },
-            eventArtist: { upsert: vitest_1.vi.fn().mockResolvedValue({}) },
+            eventArtist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn().mockResolvedValue({}), update: vitest_1.vi.fn() },
+            album: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: createAlbum, update: vitest_1.vi.fn() },
             faqItem: {
                 findFirst: vitest_1.vi.fn().mockResolvedValue(null),
                 update: vitest_1.vi.fn(),
@@ -181,8 +185,9 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
         };
         const res = await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: false, confirm: true });
         (0, vitest_1.expect)(res.dryRun).toBe(false);
-        (0, vitest_1.expect)(upsertEvent).toHaveBeenCalledTimes(3);
-        (0, vitest_1.expect)(upsertArtist).toHaveBeenCalledTimes(9);
+        (0, vitest_1.expect)(createEvent).toHaveBeenCalledTimes(3);
+        (0, vitest_1.expect)(createArtist).toHaveBeenCalledTimes(9);
+        (0, vitest_1.expect)(createAlbum).toHaveBeenCalledTimes(1);
     });
     (0, vitest_1.it)("event CMS migration migrates HTML comment flags and cleans Event.description", () => {
         const migrationPath = node_path_1.default.resolve(__dirname, "../../prisma/migrations/20261129000000_event_cms_fields/migration.sql");
