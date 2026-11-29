@@ -4,6 +4,20 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./events": {
+      "types": "./dist/events/helpers.d.ts",
+      "default": "./dist/events/helpers.js"
+    },
+    "./media-url": {
+      "types": "./dist/storage/media-url.d.ts",
+      "default": "./dist/storage/media-url.js"
+    }
+  },
   "scripts": {
     "build": "pnpm db:generate && tsc",
     "typecheck": "tsc --noEmit",
@@ -12,6 +26,7 @@
     "db:migrate": "prisma migrate deploy --schema=./prisma/schema.prisma",
     "db:migrate:dev": "prisma migrate dev --schema=./prisma/schema.prisma",
     "db:seed": "tsx ./prisma/seed.ts",
+    "seed:operational": "tsx ./src/cli/seed-operational.ts",
     "create-admin": "tsx ./src/cli/create-admin.ts",
     "queue:init": "tsx ./src/cli/init-queue.ts",
     "audit:lock": "tsx ./src/cli/audit-lock.ts",

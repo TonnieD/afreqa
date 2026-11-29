@@ -21,7 +21,12 @@ import {
   Camera,
   Wine,
 } from "lucide-react";
-import { parseEventMetadata, buildEventDescription } from "@/lib/event-metadata";
+import { parseEventMetadata } from "@/lib/event-metadata";
+import {
+  formatNairobiDateTimeInput,
+  parseNairobiDateTimeInput,
+} from "@afreqa/core/events";
+import { resolveMediaUrl } from "@afreqa/core/media-url";
 import { parseArtistFraming, serializeArtistFraming, DEFAULT_FRAMING } from "@/lib/artist-framing";
 import { ArtistPortraitPlaceholder } from "@/components/admin/ArtistPortraitPlaceholder";
 
@@ -65,7 +70,11 @@ export interface EventData {
   slug: string;
   tagline?: string | null;
   description: string;
+  pastSummary?: string | null;
   posterUrl?: string | null;
+  heroImageUrl?: string | null;
+  isFeatured?: boolean;
+  photosUrl?: string | null;
   date: string;
   doorsOpen?: string | null;
   doorsClose?: string | null;
@@ -97,19 +106,20 @@ export function EventForm({
   const [slug, setSlug] = useState(initialData?.slug || "");
   const [tagline, setTagline] = useState(initialData?.tagline || "");
   
-  // Clean description of hidden metadata flags and parse options
+  // Clean description of any legacy HTML metadata flags
   const parsedMeta = parseEventMetadata(initialData?.description, initialData?.date);
   const [description, setDescription] = useState(parsedMeta.cleanDescription);
-  const [photosUrl, setPhotosUrl] = useState(parsedMeta.rawPhotosUrl || "");
-  const [tableBookingSpecified, setTableBookingSpecified] = useState(parsedMeta.hasTableBooking);
-  const [tableBookingContact, setTableBookingContact] = useState(
-    parsedMeta.tableBookingContact || "tables@afreqa.com"
+  const [pastSummary, setPastSummary] = useState(initialData?.pastSummary || "");
+  const [photosUrl, setPhotosUrl] = useState(
+    initialData?.photosUrl || parsedMeta.rawPhotosUrl || ""
   );
   const [posterUrl, setPosterUrl] = useState(initialData?.posterUrl || "");
+  const [heroImageUrl, setHeroImageUrl] = useState(initialData?.heroImageUrl || "");
+  const [isFeatured, setIsFeatured] = useState(Boolean(initialData?.isFeatured));
 
-  // Pure calendar date picker (YYYY-MM-DD)
+  // Africa/Nairobi datetime-local picker (YYYY-MM-DDTHH:mm)
   const initialDateStr = initialData?.date
-    ? new Date(initialData.date).toISOString().slice(0, 10)
+    ? formatNairobiDateTimeInput(initialData.date)
     : "";
   const [date, setDate] = useState(initialDateStr);
 
@@ -372,51 +382,30 @@ export function EventForm({
     setError(null);
 
     if (!date) {
-      setError("Please pick an event date.");
+      setError("Please pick an event date & start time (Africa/Nairobi).");
       setSubmitting(false);
       return;
     }
 
-    // Collect phase descriptions mapped by phase name
-    const phaseDescriptions: Record<string, string> = {};
-    phases.forEach((p) => {
-      if (p.name && p.description && p.description.trim()) {
-        phaseDescriptions[p.name.trim()] = p.description.trim();
-      }
-    });
-
-    // Embed Lineup Dropping Soon, Photos Link, Table Booking, and Phase Descriptions cleanly into description
-    const finalDescription = buildEventDescription({
-      description,
-      lineupDroppingSoon,
-      photosUrl: photosUrl.trim() || null,
-      tableBookingSpecified,
-      tableBookingContact: tableBookingContact.trim() || "tables@afreqa.com",
-      phaseDescriptions,
-    });
-
-    // Construct ISO date string incorporating pure calendar date + doorsOpen
-    let isoDate = "";
-    try {
-      const timePart =
-        doorsOpen && /^\d{1,2}:\d{2}/.test(doorsOpen.trim())
-          ? doorsOpen.trim().slice(0, 5)
-          : "18:00";
-      const [hours, mins] = timePart.split(":");
-      const paddedHours = (hours || "18").padStart(2, "0");
-      const paddedMins = (mins || "00").padStart(2, "0");
-      isoDate = new Date(`${date}T${paddedHours}:${paddedMins}:00Z`).toISOString();
-    } catch {
-      isoDate = new Date(`${date}T18:00:00Z`).toISOString();
+    const parsedDate = parseNairobiDateTimeInput(date);
+    if (Number.isNaN(parsedDate.getTime())) {
+      setError("Invalid event date/time.");
+      setSubmitting(false);
+      return;
     }
 
     const payload = {
       title,
       slug,
-      tagline,
-      description: finalDescription,
-      posterUrl,
-      date: isoDate,
+      tagline: tagline.trim() || null,
+      description: description.trim(),
+      pastSummary: pastSummary.trim() || null,
+      posterUrl: posterUrl.trim() || null,
+      heroImageUrl: heroImageUrl.trim() || null,
+      isFeatured,
+      photosUrl: photosUrl.trim() || null,
+      lineupDroppingSoon,
+      date: parsedDate.toISOString(),
       doorsOpen,
       doorsClose,
       venueName,
@@ -550,31 +539,60 @@ export function EventForm({
             }
             className="w-full sm:w-80 px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-afreqa-chrome-high text-sm focus:outline-none focus:border-pink-500 transition font-mono font-bold"
           >
-            <option value="PUBLISHED">PUBLISHED (Upcoming Live Gathering)</option>
-            <option value="ARCHIVED">PASSED (Concluded Gathering / Past Chronicle)</option>
-            <option value="DRAFT">DRAFT (Internal Preview Only)</option>
+            <option value="PUBLISHED">PUBLISHED (Public — Upcoming, Live, or Past Chronicle)</option>
+            <option value="DRAFT">DRAFT (Hidden from Public)</option>
+            <option value="ARCHIVED">ARCHIVED (Hidden from Public)</option>
           </select>
           <p className="text-[11px] text-afreqa-silver-mid font-mono mt-1.5 leading-relaxed">
             {status === "PUBLISHED" &&
-              "🟢 PUBLISHED: Live on the homepage spotlight and listed under Upcoming Gatherings."}
+              "🟢 PUBLISHED: Automatically appears in Hero/Upcoming if current, or Past Chronicles once ended."}
             {status === "ARCHIVED" &&
-              "🟣 PASSED: Moved to 'Past Editions & Sonic Archives' with past chronicle styling."}
+              "⚫ ARCHIVED: Hidden from public pages and sitemap."}
             {status === "DRAFT" &&
               "🟡 DRAFT: Hidden from public view. Visible only to authenticated administrators."}
           </p>
+
+          <label className="mt-4 inline-flex items-center gap-2.5 text-xs font-mono text-afreqa-chrome-high cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isFeatured}
+              onChange={(e) => setIsFeatured(e.target.checked)}
+              className="rounded border-white/20 bg-afreqa-shadow text-pink-500"
+            />
+            <span>Feature on Homepage Hero (only applies if PUBLISHED and upcoming/live)</span>
+          </label>
+        </div>
+
+        <div>
+          <label className="block text-xs font-mono uppercase text-afreqa-silver mb-1">
+            Past Chronicle Summary (optional)
+          </label>
+          <textarea
+            rows={2}
+            value={pastSummary}
+            onChange={(e) => setPastSummary(e.target.value)}
+            placeholder="Short recap shown on Past Chronicles once the event has ended..."
+            className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/15 text-afreqa-chrome-high text-sm focus:outline-none focus:border-afreqa-teal transition"
+          />
         </div>
       </div>
 
-      {/* SECTION 2: Poster Image Artwork */}
-      <div className="rounded-2xl bg-afreqa-stage/70 border border-afreqa-chrome-high/10 p-6 space-y-4">
+      {/* SECTION 2: Poster & Hero Artwork */}
+      <div className="rounded-2xl bg-afreqa-stage/70 border border-afreqa-chrome-high/10 p-6 space-y-5">
         <h3 className="font-bold text-base text-afreqa-chrome-high border-b border-afreqa-chrome-high/10 pb-3">
-          2. Official Poster Artwork (Sharp Pipeline)
+          2. Official Poster &amp; Hero Banner Artwork
         </h3>
 
         <div className="flex flex-col sm:flex-row items-start gap-6">
           <div className="relative w-36 h-48 rounded-xl overflow-hidden bg-afreqa-shadow border border-white/10 shrink-0">
             {posterUrl ? (
-              <Image src={posterUrl} alt="Poster Artwork" fill className="object-cover" />
+              <Image
+                src={resolveMediaUrl(posterUrl)}
+                alt="Poster Artwork"
+                fill
+                unoptimized
+                className="object-cover"
+              />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-afreqa-silver-mid text-xs">
                 <Upload className="w-6 h-6 mb-1 opacity-50" />
@@ -614,13 +632,26 @@ export function EventForm({
 
             <div className="pt-2">
               <label className="block text-[11px] font-mono text-afreqa-silver-mid mb-1">
-                Or Direct Image URL / Local Asset Path
+                Poster Key or URL (`static:/images/...` or Blob key)
               </label>
               <input
                 type="text"
                 value={posterUrl}
                 onChange={(e) => setPosterUrl(e.target.value)}
-                placeholder="/images/afreqa-nye-banner.jpg or https://..."
+                placeholder="static:/images/afreqa-nye-banner.jpg"
+                className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white font-mono focus:border-afreqa-teal outline-none"
+              />
+            </div>
+
+            <div className="pt-2">
+              <label className="block text-[11px] font-mono text-afreqa-silver-mid mb-1">
+                Homepage Hero Banner Key or URL (`static:/images/...` or Blob key)
+              </label>
+              <input
+                type="text"
+                value={heroImageUrl}
+                onChange={(e) => setHeroImageUrl(e.target.value)}
+                placeholder="static:/images/afreqa-live-crowd.jpg"
                 className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white font-mono focus:border-afreqa-teal outline-none"
               />
             </div>
@@ -628,25 +659,25 @@ export function EventForm({
         </div>
       </div>
 
-      {/* SECTION 3: Pure Calendar Date & Operating Times (No Time in Date!) */}
+      {/* SECTION 3: Africa/Nairobi Date & Time + Operating Hours */}
       <div className="rounded-2xl bg-afreqa-stage/70 border border-afreqa-chrome-high/10 p-6 space-y-4">
         <div className="border-b border-afreqa-chrome-high/10 pb-3">
           <h3 className="font-bold text-base text-afreqa-chrome-high flex items-center gap-2">
             <Calendar className="w-4 h-4 text-pink-400" />
-            <span>3. Calendar Date & Operating Times</span>
+            <span>3. Event Start (Africa/Nairobi EAT) &amp; Operating Times</span>
           </h3>
           <p className="text-xs text-afreqa-silver-mid mt-0.5">
-            Times are defined via Doors Open and Curfew — the calendar date field is pure date.
+            Entered in Africa/Nairobi (UTC+3), stored in UTC. Doors Close rolls to the next day if earlier than start.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-mono uppercase text-afreqa-silver mb-1">
-              Event Calendar Date *
+              Start Date &amp; Time (Nairobi) *
             </label>
             <input
-              type="date"
+              type="datetime-local"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -1135,80 +1166,6 @@ export function EventForm({
           </p>
         </div>
 
-        {/* 6.2 Table Booking Toggle */}
-        <div className="pt-2 border-t border-white/5 space-y-3">
-          <div
-            onClick={() => setTableBookingSpecified(!tableBookingSpecified)}
-            className={`p-4 rounded-xl border cursor-pointer transition-all flex items-start sm:items-center justify-between gap-4 select-none ${
-              tableBookingSpecified
-                ? "bg-pink-500/10 border-pink-500/40"
-                : "bg-black/40 border-white/10 hover:border-white/20"
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className={`p-2 rounded-xl mt-0.5 sm:mt-0 ${
-                  tableBookingSpecified
-                    ? "bg-pink-500 text-white font-bold"
-                    : "bg-white/5 text-zinc-400"
-                }`}
-              >
-                <Wine className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-white">
-                    Enable VIP & Table Bookings
-                  </span>
-                  <span
-                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                      tableBookingSpecified
-                        ? "bg-pink-500/20 text-pink-400 border border-pink-500/30"
-                        : "bg-zinc-800 text-zinc-400"
-                    }`}
-                  >
-                    {tableBookingSpecified ? "ENABLED" : "HIDDEN (DEFAULT)"}
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                  {tableBookingSpecified
-                    ? "Active: The VIP & Table Booking button and concierge contact will be displayed on this event's page."
-                    : "Hidden: No table booking options or VIP contacts are shown on the event page unless explicitly specified here."}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className={`w-12 h-6 rounded-full p-1 transition-colors shrink-0 ${
-                tableBookingSpecified ? "bg-pink-500" : "bg-zinc-700"
-              }`}
-            >
-              <div
-                className={`w-4 h-4 rounded-full bg-black transition-transform ${
-                  tableBookingSpecified ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </div>
-          </div>
-
-          {tableBookingSpecified && (
-            <div className="p-4 rounded-xl bg-black/40 border border-pink-500/30 space-y-2">
-              <label className="block text-xs font-mono uppercase text-pink-300">
-                VIP Concierge Direct Contact / Email
-              </label>
-              <input
-                type="text"
-                value={tableBookingContact}
-                onChange={(e) => setTableBookingContact(e.target.value)}
-                placeholder="tables@afreqa.com"
-                className="w-full sm:w-80 px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm focus:outline-none focus:border-pink-400 transition font-mono"
-              />
-              <p className="text-[10px] text-zinc-400 font-mono">
-                Official AFREQA VIP Concierge desk: tables@afreqa.com
-              </p>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* SUBMIT BUTTON BAR */}

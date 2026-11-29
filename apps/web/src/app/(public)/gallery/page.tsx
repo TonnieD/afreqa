@@ -4,57 +4,25 @@ import { db, resolveMediaUrl } from "@afreqa/core";
 import { Camera, Film, ArrowUpRight, Sparkles } from "lucide-react";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
 
+export const revalidate = 300;
+
 export const metadata = {
   title: "Visual Gallery & After-Movies | Afreqa Nairobi",
   description:
     "Explore high-energy photo archives and official after-movies capturing Kenya's electronic dance music movement.",
 };
 
-const SAMPLE_ALBUMS = [
-  {
-    id: "alb-halloween-01",
-    title: "A Tomorrowland Halloween XP (Alloy Bar & Lounge)",
-    slug: "halloween-alloy",
-    description: "Official night photos: high-octane rave crowd, creative Halloween costumes, and midnight B2B sets under the Alloy lights.",
-    coverUrl: "/images/afreqa-halloween-alloy.jpg",
-    photoCount: 156,
-    videoCount: 2,
-    year: "2026",
-  },
-  {
-    id: "alb-resonance-01",
-    title: "Afreqa: Resonance (Launch Edition)",
-    slug: "resonance-2026",
-    description: "Laser beams, euphoric crowd energy, and hypnotic basslines under the Nairobi skyline.",
-    coverUrl: "/images/afreqa-live-crowd.jpg",
-    photoCount: 42,
-    videoCount: 2,
-    year: "2026",
-  },
-  {
-    id: "alb-solstice-02",
-    title: "Summer Solstice Underground",
-    slug: "solstice-underground",
-    description: "Sunset melodic vibes and progressive energy transitioning into nocturnal synth fantasy.",
-    coverUrl: "/images/afreqa-live-crowd.jpg",
-    photoCount: 36,
-    videoCount: 1,
-    year: "2025",
-  },
-  {
-    id: "alb-warehouse-03",
-    title: "Secret Warehouse Sessions",
-    slug: "secret-warehouse",
-    description: "An intimate, members-only techno sanctuary engineered for pure sonic immersion.",
-    coverUrl: "/images/afreqa-live-crowd.jpg",
-    photoCount: 28,
-    videoCount: 1,
-    year: "2025",
-  },
-];
-
 export default async function GalleryPage() {
-  let albums = SAMPLE_ALBUMS;
+  let albums: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    description: string;
+    coverUrl: string;
+    photoCount: number;
+    videoCount: number;
+    year: string;
+  }> = [];
 
   try {
     const dbAlbums = await db.album.findMany({
@@ -65,20 +33,18 @@ export default async function GalleryPage() {
       },
     });
 
-    if (dbAlbums.length > 0) {
-      albums = dbAlbums.map((a) => ({
-        id: a.id,
-        title: a.title,
-        slug: a.slug,
-        description: a.description || "Festival edition visual archive",
-        coverUrl: resolveMediaUrl(a.coverUrl || "/images/afreqa-live-crowd.jpg"),
-        photoCount: a._count.media,
-        videoCount: 1,
-        year: new Date(a.createdAt).getFullYear().toString(),
-      }));
-    }
+    albums = dbAlbums.map((a) => ({
+      id: a.id,
+      title: a.title,
+      slug: a.slug,
+      description: a.description || "Festival edition visual archive",
+      coverUrl: resolveMediaUrl(a.coverUrl || "/images/afreqa-live-crowd.jpg"),
+      photoCount: a._count.media,
+      videoCount: 0,
+      year: new Date(a.createdAt).getFullYear().toString(),
+    }));
   } catch {
-    // If DB offline, fallback to sample
+    // Return empty album list if DB is unavailable
   }
 
   return (
@@ -131,6 +97,11 @@ export default async function GalleryPage() {
           </span>
         </div>
 
+        {albums.length === 0 ? (
+          <div className="rounded-2xl bg-[#0f1117]/80 p-12 text-center border border-white/10">
+            <p className="text-sm text-zinc-400">Visual gallery albums coming soon.</p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
           {albums.map((album) => (
             <Link
@@ -185,6 +156,7 @@ export default async function GalleryPage() {
             </Link>
           ))}
         </div>
+        )}
       </section>
     </div>
   );

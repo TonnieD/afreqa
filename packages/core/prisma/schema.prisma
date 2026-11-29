@@ -103,37 +103,43 @@ enum EventStatus {
 }
 
 model Event {
-  id                String         @id @default(cuid())
-  title             String
-  slug              String         @unique
-  tagline           String?
-  description       String
-  posterUrl         String?
-  posterBlur        String?
-  date              DateTime
-  doorsOpen         String?        // e.g. "18:00"
-  doorsClose        String?        // e.g. "06:00"
-  venueName         String
-  venueAddress      String?
-  venueCoordinates  String?        // e.g. "-1.3142,36.7820"
-  googleMapsUrl     String?
-  transportInfo     String?
-  agePolicy         String?        @default("Strictly 18+ with valid government ID")
-  refundPolicy      String?
-  ticketingMode     TicketingMode  @default(EXTERNAL)
-  externalTicketUrl String?        // Event-level HustleSasa link
-  status            EventStatus    @default(DRAFT)
-  ticketPhases      TicketPhase[]
-  lineup            EventArtist[]
-  albums            Album[]
-  mediaAssets       MediaAsset[]
-  clickEvents       ClickEvent[]
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id                 String         @id @default(cuid())
+  title              String
+  slug               String         @unique
+  tagline            String?
+  description        String
+  pastSummary        String?
+  posterUrl          String?
+  posterBlur         String?
+  heroImageUrl       String?
+  isFeatured         Boolean        @default(false)
+  photosUrl          String?
+  lineupDroppingSoon Boolean        @default(false)
+  date               DateTime
+  doorsOpen          String?        // e.g. "18:00"
+  doorsClose         String?        // e.g. "06:00"
+  venueName          String
+  venueAddress       String?
+  venueCoordinates   String?        // e.g. "-1.3142,36.7820"
+  googleMapsUrl      String?
+  transportInfo      String?
+  agePolicy          String?        @default("Strictly 18+ with valid government ID")
+  refundPolicy       String?
+  ticketingMode      TicketingMode  @default(EXTERNAL)
+  externalTicketUrl  String?        // Event-level HustleSasa link
+  status             EventStatus    @default(DRAFT)
+  ticketPhases       TicketPhase[]
+  lineup             EventArtist[]
+  albums             Album[]
+  mediaAssets        MediaAsset[]
+  clickEvents        ClickEvent[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   @@index([slug])
   @@index([date])
   @@index([status])
+  @@index([isFeatured])
 }
 
 enum TicketPhaseStatus {
@@ -147,6 +153,7 @@ model TicketPhase {
   eventId     String
   event       Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
   name        String            // e.g. "Early Bird", "Phase 1", "Final Release", "Gate"
+  description String?
   priceKes    Int?              // Optional price, never hardcoded
   status      TicketPhaseStatus @default(UPCOMING)
   externalUrl String?           // Phase-specific external ticket URL

@@ -1,7 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { requireAuth } from "@/lib/auth";
-import { db } from "@afreqa/core";
+import {
+  db,
+  formatNairobiDate,
+  getEventTimingState,
+  resolveMediaUrl,
+} from "@afreqa/core";
 import { Plus, Calendar, MapPin, Ticket, ExternalLink, Edit2 } from "lucide-react";
 
 export default async function AdminEventsPage() {
@@ -12,8 +17,10 @@ export default async function AdminEventsPage() {
     title: string;
     slug: string;
     date: Date;
+    doorsClose: string | null;
     venueName: string;
     status: string;
+    isFeatured: boolean;
     posterUrl: string | null;
     ticketPhases: Array<{ id: string; name: string; status: string; priceKes: number | null }>;
     _count: { clickEvents: number };
@@ -84,16 +91,19 @@ export default async function AdminEventsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-afreqa-chrome-high/5">
-                {events.map((event) => (
+                {events.map((event) => {
+                  const timing = getEventTimingState(event);
+                  return (
                   <tr key={event.id} className="hover:bg-white/5 transition">
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
                         <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-afreqa-shadow shrink-0 border border-white/10">
                           {event.posterUrl ? (
                             <Image
-                              src={event.posterUrl}
+                              src={resolveMediaUrl(event.posterUrl)}
                               alt={event.title}
                               fill
+                              unoptimized
                               className="object-cover"
                             />
                           ) : (
@@ -116,7 +126,7 @@ export default async function AdminEventsPage() {
                     <td className="py-4 px-4 text-afreqa-silver">
                       <div className="flex items-center gap-1.5 font-medium text-afreqa-chrome-high">
                         <Calendar className="w-3.5 h-3.5 text-afreqa-teal" />
-                        <span>{new Date(event.date).toLocaleDateString([], { dateStyle: "medium" })}</span>
+                        <span>{formatNairobiDate(event.date, { dateStyle: "medium" })}</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-afreqa-silver-mid text-[11px] mt-0.5">
                         <MapPin className="w-3 h-3 text-afreqa-silver-mid" />
@@ -125,17 +135,35 @@ export default async function AdminEventsPage() {
                     </td>
 
                     <td className="py-4 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
-                          event.status === "PUBLISHED"
-                            ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400"
-                            : event.status === "ARCHIVED"
-                            ? "bg-purple-500/15 border border-purple-500/30 text-purple-300"
-                            : "bg-pink-500/15 border border-pink-500/30 text-pink-400"
-                        }`}
-                      >
-                        {event.status === "ARCHIVED" ? "PASSED" : event.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
+                            event.status === "PUBLISHED"
+                              ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400"
+                              : event.status === "ARCHIVED"
+                              ? "bg-zinc-500/15 border border-zinc-500/30 text-zinc-300"
+                              : "bg-amber-500/15 border border-amber-500/30 text-amber-300"
+                          }`}
+                        >
+                          {event.status}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                            timing === "UPCOMING"
+                              ? "bg-pink-500/15 border border-pink-500/30 text-pink-300"
+                              : timing === "LIVE"
+                              ? "bg-afreqa-teal/20 border border-afreqa-teal/40 text-afreqa-teal"
+                              : "bg-white/5 border border-white/10 text-zinc-400"
+                          }`}
+                        >
+                          {timing}
+                        </span>
+                        {event.isFeatured && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-amber-400/15 border border-amber-400/40 text-amber-300">
+                            Featured
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-4 px-4">
@@ -184,7 +212,8 @@ export default async function AdminEventsPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

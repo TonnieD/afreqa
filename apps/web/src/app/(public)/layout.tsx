@@ -1,6 +1,6 @@
 import React from "react";
 import Script from "next/script";
-import { db, warnIfDemoFlagsInProduction } from "@afreqa/core";
+import { db, getTicketCta, selectHeroEvent, warnIfDemoFlagsInProduction } from "@afreqa/core";
 import { Header } from "@/components/festival/Header";
 import { Footer } from "@/components/festival/Footer";
 import { LaserBeams } from "@/components/festival/LaserBeams";
@@ -15,18 +15,29 @@ export default async function PublicLayout({
   const showUnverifiedNotice = process.env.DEMO_CONTENT_UNVERIFIED === "true";
   const allowlistActive = Boolean(process.env.EMAIL_ALLOWLIST?.trim());
 
-  let ticketHref = "/go/tickets/store";
+  let ticketHref = "/#subscribe";
   try {
-    const nextEvent = await db.event.findFirst({
+    const events = await db.event.findMany({
       where: { status: "PUBLISHED" },
-      orderBy: { date: "desc" },
-      select: { slug: true },
+      orderBy: { date: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        date: true,
+        doorsClose: true,
+        isFeatured: true,
+        externalTicketUrl: true,
+        ticketPhases: { select: { status: true } },
+      },
     });
-    if (nextEvent?.slug) {
-      ticketHref = `/go/tickets/${nextEvent.slug}`;
+    const heroEvent = selectHeroEvent(events, new Date());
+    const cta = getTicketCta(heroEvent, new Date());
+    if (cta.show) {
+      ticketHref = cta.href;
     }
   } catch {
-    // Fallback to /go/tickets/store if DB unavailable
+    // Fallback to /#subscribe if DB unavailable
   }
 
   return (

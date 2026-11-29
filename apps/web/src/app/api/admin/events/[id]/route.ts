@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin } from "@/lib/csrf";
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
-import { db, recordAuditLog, hasPermission } from "@afreqa/core";
+import {
+  db,
+  getEventEndTime,
+  hasPermission,
+  isValidHttpsUrl,
+  recordAuditLog,
+} from "@afreqa/core";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -47,8 +53,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       slug,
       tagline,
       description,
+      pastSummary,
       posterUrl,
       posterBlur,
+      heroImageUrl,
+      isFeatured,
+      photosUrl,
+      lineupDroppingSoon,
       date,
       doorsOpen,
       doorsClose,
@@ -64,27 +75,62 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       lineup,
     } = body;
 
-    const updated = await db.event.update({
-      where: { id },
-      data: {
-        title,
-        slug: slug ? slug.toLowerCase().trim() : undefined,
-        tagline,
-        description,
-        posterUrl,
-        posterBlur,
-        date: date ? new Date(date) : undefined,
-        doorsOpen,
-        doorsClose,
-        venueName,
-        venueAddress,
-        googleMapsUrl,
-        transportInfo,
-        agePolicy,
-        refundPolicy,
-        externalTicketUrl,
-        status,
-      },
+    if (!isValidHttpsUrl(photosUrl)) {
+      return NextResponse.json(
+        { error: "External photosUrl must be a valid https:// URL." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await db.event.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    }
+
+    const effectiveDate = date ? new Date(date) : existing.date;
+    const effectiveDoorsClose = doorsClose !== undefined ? doorsClose : existing.doorsClose;
+    const effectiveStatus = (status as "DRAFT" | "PUBLISHED" | "ARCHIVED") || existing.status;
+    const canBeFeatured =
+      Boolean(isFeatured) &&
+      effectiveStatus === "PUBLISHED" &&
+      getEventEndTime({ date: effectiveDate, doorsClose: effectiveDoorsClose }).getTime() > Date.now();
+
+    const updated = await db.$transaction(async (tx) => {
+      if (canBeFeatured) {
+        await tx.event.updateMany({
+          where: { isFeatured: true, id: { not: id } },
+          data: { isFeatured: false },
+        });
+      }
+
+      return tx.event.update({
+        where: { id },
+        data: {
+          title,
+          slug: slug ? slug.toLowerCase().trim() : undefined,
+          tagline: tagline !== undefined ? tagline || null : undefined,
+          description,
+          pastSummary: pastSummary !== undefined ? pastSummary || null : undefined,
+          posterUrl: posterUrl !== undefined ? posterUrl || null : undefined,
+          posterBlur,
+          heroImageUrl: heroImageUrl !== undefined ? heroImageUrl || null : undefined,
+          isFeatured: isFeatured !== undefined ? canBeFeatured : undefined,
+          photosUrl: photosUrl !== undefined ? photosUrl?.trim() || null : undefined,
+          lineupDroppingSoon:
+            lineupDroppingSoon !== undefined ? Boolean(lineupDroppingSoon) : undefined,
+          date: date ? new Date(date) : undefined,
+          doorsOpen,
+          doorsClose,
+          venueName,
+          venueAddress,
+          googleMapsUrl,
+          transportInfo,
+          agePolicy,
+          refundPolicy,
+          externalTicketUrl,
+          status,
+        },
+      });
     });
 
     // Update ticket phases if supplied
@@ -93,11 +139,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       await db.ticketPhase.deleteMany({ where: { eventId: id } });
       if (ticketPhases.length > 0) {
         await db.ticketPhase.createMany({
-          data: ticketPhases.map((tp, idx) => ({
+          data: ticketPhases.map((tp: { name: string; description?: string | null; priceKes?: number | string | null; status?: string; externalUrl?: string | null }, idx: number) => ({
             eventId: id,
             name: tp.name,
-            priceKes: tp.priceKes !== undefined && tp.priceKes !== null ? Number(tp.priceKes) : null,
-            status: tp.status || "UPCOMING",
+            description: tp.description?.trim() || null,
+            priceKes: tp.priceKes !== undefined && tp.priceKes !== null && tp.priceKes !== "" ? Number(tp.priceKes) : null,
+            status: (tp.status as "UPCOMING" | "ON_SALE" | "SOLD_OUT") || "UPCOMING",
             externalUrl: tp.externalUrl || null,
             sortOrder: idx,
           })),
@@ -155,8 +202,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     try {
       revalidatePath("/");
       revalidatePath("/events");
+      revalidatePath("/gallery");
+      revalidatePath("/sitemap.xml");
       if (updated.slug) {
         revalidatePath(`/events/${updated.slug}`);
+      }
+      if (existing.slug && existing.slug !== updated.slug) {
+        revalidatePath(`/events/${existing.slug}`);
       }
     } catch {
       // safe fallback
@@ -196,6 +248,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     try {
       revalidatePath("/");
       revalidatePath("/events");
+      revalidatePath("/gallery");
+      revalidatePath("/sitemap.xml");
       if (event.slug) {
         revalidatePath(`/events/${event.slug}`);
       }

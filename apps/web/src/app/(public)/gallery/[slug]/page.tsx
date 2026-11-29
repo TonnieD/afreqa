@@ -6,7 +6,7 @@ import { AlbumView } from "@/components/media/AlbumView";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 interface AlbumPageProps {
   params: Promise<{ slug: string }>;
@@ -61,10 +61,10 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
       },
     });
 
-    if (dbAlbum) {
+    if (dbAlbum && dbAlbum.visibility === "PUBLISHED") {
       if (dbAlbum.event) {
         const meta = parseEventMetadata(dbAlbum.event.description, dbAlbum.event.date);
-        photosUrl = meta.photosUrl;
+        photosUrl = dbAlbum.event.photosUrl || meta.photosUrl;
       }
       albumData = {
         id: dbAlbum.id,
@@ -105,81 +105,8 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
     // If DB offline
   }
 
-  // Fallback showcase data for pre-seeded slugs
   if (!albumData) {
-    if (slug === "halloween-alloy") {
-      albumData = {
-        id: "mock-halloween-alloy",
-        title: "A Tomorrowland Halloween XP (Alloy Bar & Lounge)",
-        description: "Official night photos: high-octane rave crowd, creative Halloween costumes, and midnight B2B sets under the Alloy lights.",
-        downloadProtection: "DETERRENT",
-        photos: [
-          {
-            id: "hl-1",
-            originalUrl: "/images/afreqa-live-crowd.jpg",
-            caption: "Mainstage Peak Time Rave Energy & Crowd Hands",
-            photographerCredit: "Afreqa Media Team",
-          },
-          {
-            id: "hl-2",
-            originalUrl: "/images/afreqa-halloween-alloy.jpg",
-            caption: "Official Tomorrowland Halloween XP Poster & Lineup Artwork",
-            photographerCredit: "Afreqa Creative Lab",
-          },
-          {
-            id: "hl-3",
-            originalUrl: "/images/afreqa-live-crowd.jpg",
-            caption: "Coco Kahi B2B Mike Muema Midnight Set",
-            photographerCredit: "Afreqa Media Team",
-          },
-          {
-            id: "hl-4",
-            originalUrl: "/images/afreqa-live-crowd.jpg",
-            caption: "Laser Canopy & Pyramid Stage Centerpiece",
-            photographerCredit: "Nairobi Raves Collective",
-          },
-        ],
-        videos: [
-          {
-            id: "v1",
-            title: "Afreqa Halloween XP Live Recap Highlights",
-            provider: "youtube",
-            providerId: "dQw4w9WgXcQ",
-            posterUrl: "/images/afreqa-halloween-alloy.jpg",
-          },
-        ],
-      };
-    } else if (["resonance-2026", "solstice-underground", "secret-warehouse"].includes(slug)) {
-      albumData = {
-        id: `mock-${slug}`,
-        title: slug.replace(/-/g, " ").toUpperCase(),
-        description: "Official high-energy festival moments, stage lighting, and electronic raver euphoria.",
-        downloadProtection: "DETERRENT",
-        photos: [
-          {
-            id: "p1",
-            originalUrl: "/images/afreqa-live-crowd.jpg",
-            caption: "Afreqa Main Stage Lighting Grid",
-            photographerCredit: "Nairobi Raves Collective",
-          },
-          {
-            id: "p2",
-            originalUrl: "/images/afreqa-live-crowd.jpg",
-            caption: "Crowd Euphoria during Melodic Peak Time",
-            photographerCredit: "Afreqa Media Team",
-          },
-        ],
-        videos: [],
-      };
-    } else {
-      notFound();
-    }
-  }
-
-  if (!photosUrl && slug === "halloween-alloy") {
-    photosUrl =
-      process.env.NEXT_PUBLIC_HALLOWEEN_PHOTOS_URL ||
-      "https://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA";
+    notFound();
   }
 
   return (

@@ -1,154 +1,75 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Calendar, MapPin, Ticket, ArrowUpRight, Clock, Sparkles } from "lucide-react";
-import { db } from "@afreqa/core";
+import { Calendar, MapPin, Ticket, ArrowUpRight, Sparkles } from "lucide-react";
+import {
+  db,
+  formatNairobiDate,
+  getEventEndTime,
+  getEventTimingState,
+  resolveMediaUrl,
+  selectPastChronicles,
+} from "@afreqa/core";
 import { parseEventMetadata } from "@/lib/event-metadata";
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export const metadata = {
   title: "Events & Editions",
-  description: "Browse upcoming and past electronic music festival editions by Afreqa in Nairobi, Kenya.",
+  description:
+    "Browse upcoming and past electronic music festival editions by Afreqa in Nairobi, Kenya.",
 };
 
-interface EventItem {
-  id: string;
-  title: string;
-  slug: string;
-  tagline?: string | null;
-  description?: string | null;
-  posterUrl?: string | null;
-  date: Date | string;
-  venueName: string;
-  venueAddress?: string | null;
-  status: string;
-  photosUrl?: string | null;
-  hasTableBooking?: boolean;
-  ticketPhases: Array<{
-    id: string;
-    name: string;
-    priceKes?: number | null;
-    status: string;
-    description?: string | null;
-  }>;
-}
-
 export default async function EventsPage() {
-  let events: EventItem[] = [];
+  const now = new Date();
+  let dbEvents: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    tagline: string | null;
+    description: string;
+    pastSummary: string | null;
+    posterUrl: string | null;
+    photosUrl: string | null;
+    date: Date;
+    doorsClose: string | null;
+    venueName: string;
+    venueAddress: string | null;
+    status: string;
+    isFeatured: boolean;
+    ticketPhases: Array<{
+      id: string;
+      name: string;
+      priceKes: number | null;
+      status: string;
+    }>;
+    albums: Array<{ slug: string }>;
+  }> = [];
 
   try {
-    const dbEvents = await db.event.findMany({
-      orderBy: { date: "desc" },
+    dbEvents = await db.event.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: { date: "asc" },
       include: {
         ticketPhases: {
           orderBy: { sortOrder: "asc" },
         },
+        albums: {
+          where: { visibility: "PUBLISHED" },
+          select: { slug: true },
+          take: 1,
+        },
       },
     });
-
-    if (dbEvents.length > 0) {
-      events = dbEvents.map((evt) => {
-        const meta = parseEventMetadata(evt.description, evt.date);
-        return {
-          id: evt.id,
-          title: evt.title,
-          slug: evt.slug,
-          tagline: evt.tagline,
-          description: meta.cleanDescription,
-          posterUrl: evt.posterUrl,
-          date: evt.date,
-          venueName: evt.venueName,
-          venueAddress: evt.venueAddress,
-          status: evt.status,
-          photosUrl: meta.photosUrl,
-          hasTableBooking: meta.hasTableBooking,
-          ticketPhases: evt.ticketPhases
-            .filter((tp) => meta.hasTableBooking || !/table/i.test(tp.name))
-            .map((tp) => ({
-              id: tp.id,
-              name: tp.name,
-              priceKes: tp.priceKes,
-              status: tp.status,
-              description: meta.phaseDescriptions[tp.name] || (tp as any).description || null,
-            })),
-        };
-      });
-    }
   } catch {
-    // If DB is offline, fall back to mock
+    // Return empty lists if DB is temporarily unavailable
   }
 
-  // If no DB events, provide realistic showcase data matching official festival editions
-  if (events.length === 0) {
-    events = [
-      {
-        id: "evt-nye-2026",
-        title: "Nairobi's Ultimate Tomorrowland New Year's Eve Festival",
-        slug: "tomorrowland-nye",
-        tagline: "Nairobi's Ultimate Tomorrowland New Year's Eve Festival • The Grand 2026 Countdown",
-        posterUrl: "/images/afreqa-nye-banner.jpg",
-        date: new Date("2026-12-31T18:00:00+03:00"),
-        venueName: "Parklands Road, Westlands",
-        venueAddress: "Westlands, Nairobi, Kenya",
-        status: "PUBLISHED",
-        photosUrl: null,
-        hasTableBooking: false,
-        ticketPhases: [
-          { id: "p1", name: "Early Bird Rave Pass", priceKes: 1500, status: "ON_SALE" },
-          { id: "p2", name: "Advance Ticket", priceKes: 2500, status: "ON_SALE" },
-          { id: "p3", name: "VIP Festival Pass", priceKes: 5000, status: "ON_SALE" },
-        ],
-      },
-      {
-        id: "evt-01",
-        title: "Afreqa Nairobi: A Tomorrowland Halloween XP",
-        slug: "halloween-alloy",
-        tagline: "A Tomorrowland Halloween Experience • Alloy Bar & Lounge",
-        posterUrl: "/images/afreqa-halloween-alloy.jpg",
-        date: new Date("2026-10-24T19:00:00+03:00"),
-        venueName: "Alloy Bar & Lounge",
-        venueAddress: "Nairobi, Kenya",
-        status: "ARCHIVED",
-        photosUrl:
-          process.env.NEXT_PUBLIC_HALLOWEEN_PHOTOS_URL ||
-          "https://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA",
-        hasTableBooking: false,
-        ticketPhases: [
-          { id: "p1", name: "Rave Pass", priceKes: 1000, status: "SOLD_OUT" },
-          { id: "p2", name: "Advance Ticket", priceKes: 1500, status: "SOLD_OUT" },
-        ],
-      },
-      {
-        id: "evt-02",
-        title: "Afreqa Solstice 2025",
-        slug: "solstice-2025",
-        tagline: "The Summer Solstice Celebration",
-        date: new Date("2025-12-20T18:00:00Z"),
-        venueName: "Alchemist / Ngong Racecourse",
-        venueAddress: "Nairobi, Kenya",
-        status: "ARCHIVED",
-        photosUrl: null,
-        hasTableBooking: false,
-        ticketPhases: [],
-      },
-    ];
-  }
+  const upcomingEvents = dbEvents
+    .filter((e) => getEventEndTime(e).getTime() > now.getTime())
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const now = new Date();
-  const upcomingEvents = events
-    .filter((e) => e.status === "PUBLISHED" && new Date(e.date) >= now)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-  // Strictly display at most 3 previous, already passed events (newest passed first).
-  // If another event passes, the oldest passed event is automatically dropped from display.
-  const MAX_PAST_EVENTS = 3;
-  const pastEvents = events
-    .filter(
-      (e) => e.status === "ARCHIVED" || (e.status === "PUBLISHED" && new Date(e.date) < now)
-    )
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, MAX_PAST_EVENTS);
+  const pastEvents = selectPastChronicles(dbEvents, now, 3);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -176,74 +97,94 @@ export default async function EventsPage() {
         </div>
 
         {upcomingEvents.length === 0 ? (
-          <div className="rounded-2xl bg-[#0f1117]/80 p-12 text-center border border-white/10">
-            <p className="text-zinc-400">Next edition currently being curated. Join the WhatsApp community for earliest notice.</p>
+          <div className="rounded-2xl bg-[#0f1117]/80 p-12 text-center border border-white/10 space-y-4">
+            <p className="text-zinc-300 font-medium">Events coming soon.</p>
+            <p className="text-xs text-zinc-400">
+              Join the Inner Circle for earliest ticket drops and lineup announcements.
+            </p>
+            <Link
+              href="/#subscribe"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-mono uppercase tracking-wider transition"
+            >
+              Join the List
+            </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {upcomingEvents.map((evt) => (
-              <div
-                key={evt.id}
-                className="rounded-3xl bg-[#0f1117]/80 backdrop-blur-md p-6 sm:p-8 border border-white/10 hover:border-pink-500/40 transition-all duration-300 shadow-xl flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden mb-6 border border-white/10">
-                    <Image
-                      src={evt.posterUrl || "/images/afreqa-live-crowd.jpg"}
-                      alt={evt.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-500 filter brightness-95"
-                    />
-                    <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-mono font-bold bg-black/80 backdrop-blur-md text-pink-400 border border-pink-500/30">
-                      ON SALE
+            {upcomingEvents.map((evt) => {
+              const timing = getEventTimingState(evt, now);
+              const posterSrc = evt.posterUrl ? resolveMediaUrl(evt.posterUrl) : null;
+              return (
+                <div
+                  key={evt.id}
+                  className="rounded-3xl bg-[#0f1117]/80 backdrop-blur-md p-6 sm:p-8 border border-white/10 hover:border-pink-500/40 transition-all duration-300 shadow-xl flex flex-col justify-between group"
+                >
+                  <div>
+                    {posterSrc && (
+                      <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden mb-6 border border-white/10">
+                        <Image
+                          src={posterSrc}
+                          alt={evt.title}
+                          fill
+                          unoptimized
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover group-hover:scale-105 transition-transform duration-500 filter brightness-95"
+                        />
+                        <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-mono font-bold bg-black/80 backdrop-blur-md text-pink-400 border border-pink-500/30">
+                          {timing === "LIVE" ? "LIVE NOW" : "UPCOMING"}
+                        </div>
+                      </div>
+                    )}
+
+                    <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-white group-hover:text-pink-400 transition-colors">
+                      {evt.title}
+                    </h3>
+                    {evt.tagline && (
+                      <p className="text-sm text-zinc-300 mt-1.5 font-normal">
+                        {evt.tagline}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3 mt-4 text-xs font-mono text-zinc-400">
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-pink-400" />
+                        {formatNairobiDate(evt.date)}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4 text-zinc-400" />
+                        {evt.venueName}
+                      </span>
                     </div>
                   </div>
 
-                  <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-white group-hover:text-pink-400 transition-colors">
-                    {evt.title}
-                  </h3>
-                  <p className="text-sm text-zinc-300 mt-1.5 font-normal">
-                    {evt.tagline}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 mt-4 text-xs font-mono text-zinc-400">
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-pink-400" />
-                      {new Date(evt.date).toLocaleDateString("en-KE", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-zinc-400" />
-                      {evt.venueName}
-                    </span>
+                  <div className="mt-8 pt-6 border-t border-white/10 flex items-center justify-between gap-4">
+                    <Link
+                      href={`/events/${evt.slug}`}
+                      className="text-xs font-mono text-zinc-400 hover:text-white transition-colors"
+                    >
+                      View Schedule &amp; Lineup →
+                    </Link>
+                    {timing === "UPCOMING" && (
+                      <a
+                        href={`/go/tickets/${evt.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold text-xs uppercase tracking-wider transition-all shadow-lg shadow-pink-950/30"
+                      >
+                        <Ticket className="w-4 h-4" />
+                        <span>Get Tickets</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </a>
+                    )}
                   </div>
                 </div>
-
-                <div className="mt-8 pt-6 border-t border-white/10 flex items-center justify-between gap-4">
-                  <Link
-                    href={`/events/${evt.slug}`}
-                    className="text-xs font-mono text-zinc-400 hover:text-white transition-colors"
-                  >
-                    View Schedule & Lineup →
-                  </Link>
-                  <a
-                    href={`/go/tickets/${evt.slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold text-xs uppercase tracking-wider transition-all shadow-lg shadow-pink-950/30"
-                  >
-                    <Ticket className="w-4 h-4" />
-                    <span>Get Tickets</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* PAST EDITIONS ARCHIVE (STRICTLY AT MOST 3) */}
+      {/* PAST CHRONICLES */}
       <section id="past" className="scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-8">
           <div className="flex items-center gap-3">
@@ -252,9 +193,12 @@ export default async function EventsPage() {
               Past Chronicles
             </h2>
           </div>
-          <span className="text-xs font-mono text-zinc-500">
-            Archive • Displaying latest {pastEvents.length} passed {pastEvents.length === 1 ? "edition" : "editions"} (Max 3)
-          </span>
+          {pastEvents.length > 0 && (
+            <span className="text-xs font-mono text-zinc-500">
+              Archive • Latest {pastEvents.length} passed{" "}
+              {pastEvents.length === 1 ? "edition" : "editions"}
+            </span>
+          )}
         </div>
 
         {pastEvents.length === 0 ? (
@@ -263,56 +207,84 @@ export default async function EventsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {pastEvents.map((evt) => (
-              <div
-                key={evt.id}
-                className="rounded-2xl bg-[#0f1117]/80 backdrop-blur-md p-5 border border-white/10 opacity-85 hover:opacity-100 transition-opacity flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-4 border border-white/10">
-                    <Image
-                      src={evt.posterUrl || "/images/afreqa-live-crowd.jpg"}
-                      alt={evt.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover grayscale hover:grayscale-0 transition-all duration-300"
-                    />
-                    <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/80 backdrop-blur-md text-zinc-400 border border-white/10">
-                      PASSED
-                    </div>
+            {pastEvents.map((evt) => {
+              const meta = parseEventMetadata(evt.description, evt.date);
+              const externalPhotosUrl = evt.photosUrl || meta.photosUrl;
+              const albumSlug = evt.albums[0]?.slug || null;
+              const posterSrc = evt.posterUrl ? resolveMediaUrl(evt.posterUrl) : null;
+
+              return (
+                <div
+                  key={evt.id}
+                  className="rounded-2xl bg-[#0f1117]/80 backdrop-blur-md p-5 border border-white/10 opacity-90 hover:opacity-100 transition-opacity flex flex-col justify-between"
+                >
+                  <div>
+                    {posterSrc && (
+                      <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-4 border border-white/10">
+                        <Image
+                          src={posterSrc}
+                          alt={evt.title}
+                          fill
+                          unoptimized
+                          sizes="(max-width: 768px) 100vw, 33vw"
+                          className="object-cover grayscale hover:grayscale-0 transition-all duration-300"
+                        />
+                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/80 backdrop-blur-md text-zinc-400 border border-white/10">
+                          PASSED
+                        </div>
+                      </div>
+                    )}
+                    <span className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-widest">
+                      Concluded Edition
+                    </span>
+                    <h4 className="font-display font-bold text-lg text-white mt-1">
+                      {evt.title}
+                    </h4>
+                    <p className="text-xs font-mono text-zinc-400 mt-1">
+                      {formatNairobiDate(evt.date, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}{" "}
+                      • {evt.venueName}
+                    </p>
+                    {evt.pastSummary && (
+                      <p className="text-xs text-zinc-400 mt-2 line-clamp-2">
+                        {evt.pastSummary}
+                      </p>
+                    )}
                   </div>
-                  <span className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-widest">
-                    Concluded Edition
-                  </span>
-                  <h4 className="font-display font-bold text-lg text-white mt-1">
-                    {evt.title}
-                  </h4>
-                  <p className="text-xs font-mono text-zinc-400 mt-1">
-                    {new Date(evt.date).toLocaleDateString("en-KE", { month: "short", day: "numeric", year: "numeric" })} • {evt.venueName}
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
-                  <Link
-                    href={`/events/${evt.slug}`}
-                    className="text-xs font-mono text-pink-400 hover:text-white transition-colors flex items-center gap-1 font-semibold"
-                  >
-                    <span>View Chronicle</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                  {evt.photosUrl && (
-                    <a
-                      href={evt.photosUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-mono text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
+                  <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                    <Link
+                      href={`/events/${evt.slug}`}
+                      className="text-xs font-mono text-pink-400 hover:text-white transition-colors flex items-center gap-1 font-semibold"
                     >
-                      <span>Night Photos</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </a>
-                  )}
+                      <span>View Chronicle</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </Link>
+                    {albumSlug ? (
+                      <Link
+                        href={`/gallery/${albumSlug}`}
+                        className="text-xs font-mono text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
+                      >
+                        <span>Gallery Album</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </Link>
+                    ) : externalPhotosUrl ? (
+                      <a
+                        href={externalPhotosUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-mono text-zinc-400 hover:text-white transition-colors flex items-center gap-1"
+                      >
+                        <span>Night Photos</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

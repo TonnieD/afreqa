@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin } from "@/lib/csrf";
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
-import { db, recordAuditLog, hasPermission } from "@afreqa/core";
+import {
+  db,
+  getEventEndTime,
+  hasPermission,
+  isValidHttpsUrl,
+  recordAuditLog,
+} from "@afreqa/core";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -37,8 +43,13 @@ export async function POST(req: NextRequest) {
       slug,
       tagline,
       description,
+      pastSummary,
       posterUrl,
       posterBlur,
+      heroImageUrl,
+      isFeatured,
+      photosUrl,
+      lineupDroppingSoon,
       date,
       doorsOpen,
       doorsClose,
@@ -61,38 +72,65 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanedSlug = slug.toLowerCase().trim();
+    if (!isValidHttpsUrl(photosUrl)) {
+      return NextResponse.json(
+        { error: "External photosUrl must be a valid https:// URL." },
+        { status: 400 }
+      );
+    }
 
-    const event = await db.event.create({
-      data: {
-        title,
-        slug: cleanedSlug,
-        tagline,
-        description: description || "",
-        posterUrl,
-        posterBlur,
-        date: new Date(date),
-        doorsOpen,
-        doorsClose,
-        venueName,
-        venueAddress,
-        googleMapsUrl,
-        transportInfo,
-        agePolicy: agePolicy || "Strictly 18+ with valid government ID",
-        refundPolicy,
-        externalTicketUrl,
-        status: (status as "DRAFT" | "PUBLISHED" | "ARCHIVED") || "PUBLISHED",
-        ticketPhases: Array.isArray(ticketPhases) && ticketPhases.length > 0
-          ? {
-              create: ticketPhases.map((tp: { name: string; priceKes?: number | string | null; status?: string; externalUrl?: string | null }, idx: number) => ({
-                name: tp.name,
-                priceKes: tp.priceKes !== undefined && tp.priceKes !== null && tp.priceKes !== "" ? Number(tp.priceKes) : null,
-                status: (tp.status as "UPCOMING" | "ON_SALE" | "SOLD_OUT") || "UPCOMING",
-                externalUrl: tp.externalUrl || null,
-                sortOrder: idx,
-              })),
-            }
-          : undefined,
+    const cleanedSlug = slug.toLowerCase().trim();
+    const parsedDate = new Date(date);
+    const resolvedStatus = (status as "DRAFT" | "PUBLISHED" | "ARCHIVED") || "PUBLISHED";
+    const canBeFeatured =
+      Boolean(isFeatured) &&
+      resolvedStatus === "PUBLISHED" &&
+      getEventEndTime({ date: parsedDate, doorsClose }).getTime() > Date.now();
+
+    const event = await db.$transaction(async (tx) => {
+      if (canBeFeatured) {
+        await tx.event.updateMany({
+          where: { isFeatured: true },
+          data: { isFeatured: false },
+        });
+      }
+
+      return tx.event.create({
+        data: {
+          title,
+          slug: cleanedSlug,
+          tagline: tagline || null,
+          description: description || "",
+          pastSummary: pastSummary || null,
+          posterUrl: posterUrl || null,
+          posterBlur: posterBlur || null,
+          heroImageUrl: heroImageUrl || null,
+          isFeatured: canBeFeatured,
+          photosUrl: photosUrl?.trim() || null,
+          lineupDroppingSoon: Boolean(lineupDroppingSoon),
+          date: parsedDate,
+          doorsOpen: doorsOpen || null,
+          doorsClose: doorsClose || null,
+          venueName,
+          venueAddress: venueAddress || null,
+          googleMapsUrl: googleMapsUrl || null,
+          transportInfo: transportInfo || null,
+          agePolicy: agePolicy || "Strictly 18+ with valid government ID",
+          refundPolicy: refundPolicy || null,
+          externalTicketUrl: externalTicketUrl || null,
+          status: resolvedStatus,
+          ticketPhases: Array.isArray(ticketPhases) && ticketPhases.length > 0
+            ? {
+                create: ticketPhases.map((tp: { name: string; description?: string | null; priceKes?: number | string | null; status?: string; externalUrl?: string | null }, idx: number) => ({
+                  name: tp.name,
+                  description: tp.description?.trim() || null,
+                  priceKes: tp.priceKes !== undefined && tp.priceKes !== null && tp.priceKes !== "" ? Number(tp.priceKes) : null,
+                  status: (tp.status as "UPCOMING" | "ON_SALE" | "SOLD_OUT") || "UPCOMING",
+                  externalUrl: tp.externalUrl || null,
+                  sortOrder: idx,
+                })),
+              }
+            : undefined,
         lineup: Array.isArray(lineup) && lineup.length > 0
           ? {
               create: lineup
@@ -122,6 +160,7 @@ export async function POST(req: NextRequest) {
         ticketPhases: true,
         lineup: { include: { artist: true } },
       },
+      });
     });
 
     await recordAuditLog({
@@ -138,6 +177,8 @@ export async function POST(req: NextRequest) {
       revalidatePath("/");
       revalidatePath("/events");
       revalidatePath(`/events/${event.slug}`);
+      revalidatePath("/gallery");
+      revalidatePath("/sitemap.xml");
     } catch {
       // safe fallback in dev/test
     }

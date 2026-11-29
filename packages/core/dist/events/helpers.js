@@ -1,0 +1,158 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.NAIROBI_OFFSET_MS = exports.NAIROBI_TIMEZONE = void 0;
+exports.getEventEndTime = getEventEndTime;
+exports.getEventTimingState = getEventTimingState;
+exports.selectHeroEvent = selectHeroEvent;
+exports.selectPastChronicles = selectPastChronicles;
+exports.getTicketCta = getTicketCta;
+exports.formatNairobiDateTimeInput = formatNairobiDateTimeInput;
+exports.parseNairobiDateTimeInput = parseNairobiDateTimeInput;
+exports.formatNairobiDate = formatNairobiDate;
+exports.isValidHttpsUrl = isValidHttpsUrl;
+exports.NAIROBI_TIMEZONE = "Africa/Nairobi";
+exports.NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000;
+/**
+ * Computes an event's end timestamp in UTC using Africa/Nairobi (UTC+3, no DST).
+ * If doorsClose ("HH:MM") is earlier than or equal to the Nairobi start time,
+ * it rolls forward to the next calendar day. Defaults to start + 8 hours.
+ */
+function getEventEndTime(event) {
+    const start = new Date(event.date);
+    if (Number.isNaN(start.getTime())) {
+        return new Date(0);
+    }
+    const closeStr = (event.doorsClose || "").trim();
+    const match = closeStr.match(/^(\d{1,2}):(\d{2})$/);
+    if (match) {
+        const closeHour = Number.parseInt(match[1], 10);
+        const closeMinute = Number.parseInt(match[2], 10);
+        if (closeHour >= 0 && closeHour <= 23 && closeMinute >= 0 && closeMinute <= 59) {
+            const nairobiStart = new Date(start.getTime() + exports.NAIROBI_OFFSET_MS);
+            let endMs = Date.UTC(nairobiStart.getUTCFullYear(), nairobiStart.getUTCMonth(), nairobiStart.getUTCDate(), closeHour, closeMinute, 0, 0) - exports.NAIROBI_OFFSET_MS;
+            if (endMs <= start.getTime()) {
+                endMs += 24 * 60 * 60 * 1000;
+            }
+            return new Date(endMs);
+        }
+    }
+    return new Date(start.getTime() + 8 * 60 * 60 * 1000);
+}
+function getEventTimingState(event, now = new Date()) {
+    const startMs = new Date(event.date).getTime();
+    const endMs = getEventEndTime(event).getTime();
+    const nowMs = now.getTime();
+    if (nowMs < startMs)
+        return "UPCOMING";
+    if (nowMs <= endMs)
+        return "LIVE";
+    return "PAST";
+}
+/**
+ * Selects the homepage hero event:
+ * - Only PUBLISHED events whose end time is still in the future (upcoming or live).
+ * - If any current published event has isFeatured=true, picks the earliest featured one.
+ * - Otherwise picks the earliest current published event by start date.
+ * - Returns null when none exist (caller renders brand hero fallback).
+ */
+function selectHeroEvent(events, now = new Date()) {
+    const nowMs = now.getTime();
+    const current = events
+        .filter((e) => e.status === "PUBLISHED" && getEventEndTime(e).getTime() > nowMs)
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    if (current.length === 0)
+        return null;
+    const featured = current.find((e) => e.isFeatured);
+    return featured ?? current[0];
+}
+/**
+ * Selects Past Chronicles: PUBLISHED events whose end time has passed, newest first.
+ * ARCHIVED and DRAFT events are excluded from public pages.
+ */
+function selectPastChronicles(events, now = new Date(), limit) {
+    const nowMs = now.getTime();
+    const past = events
+        .filter((e) => e.status === "PUBLISHED" && getEventEndTime(e).getTime() <= nowMs)
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return typeof limit === "number" ? past.slice(0, limit) : past;
+}
+/**
+ * Shared CTA helper: shows "Get Tickets via HustleSasa" ONLY when the event is
+ * PUBLISHED, strictly before start time, has at least one ON_SALE phase, and has
+ * an external HustleSasa URL (event-level or global HUSTLESASA_STORE_URL).
+ */
+function getTicketCta(event, now = new Date(), globalStoreUrl = process.env.HUSTLESASA_STORE_URL ||
+    "https://afreqamusicfestival.hustlesasa.shop/") {
+    if (!event || event.status !== "PUBLISHED") {
+        return { show: false, href: "/#subscribe", label: "Join the List" };
+    }
+    const startMs = new Date(event.date).getTime();
+    if (Number.isNaN(startMs) || now.getTime() >= startMs) {
+        return { show: false, href: "/#subscribe", label: "Join the List" };
+    }
+    const hasActivePhase = Array.isArray(event.ticketPhases) &&
+        event.ticketPhases.some((tp) => tp.status === "ON_SALE");
+    if (!hasActivePhase) {
+        return { show: false, href: "/#subscribe", label: "Join the List" };
+    }
+    const targetUrl = (event.externalTicketUrl || globalStoreUrl || "").trim();
+    if (!targetUrl) {
+        return { show: false, href: "/#subscribe", label: "Join the List" };
+    }
+    return {
+        show: true,
+        href: `/go/tickets/${event.slug}`,
+        label: "Get Tickets via HustleSasa",
+    };
+}
+/**
+ * Formats a UTC Date into "YYYY-MM-DDTHH:mm" in Africa/Nairobi for datetime-local inputs.
+ */
+function formatNairobiDateTimeInput(date) {
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime()))
+        return "";
+    const nairobi = new Date(d.getTime() + exports.NAIROBI_OFFSET_MS);
+    const yyyy = nairobi.getUTCFullYear();
+    const mm = String(nairobi.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(nairobi.getUTCDate()).padStart(2, "0");
+    const hh = String(nairobi.getUTCHours()).padStart(2, "0");
+    const min = String(nairobi.getUTCMinutes()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+}
+/**
+ * Parses a "YYYY-MM-DDTHH:mm" (or "YYYY-MM-DD") string as Africa/Nairobi (+03:00) into a UTC Date.
+ */
+function parseNairobiDateTimeInput(value) {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return new Date(`${trimmed}T18:00:00+03:00`);
+    }
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) {
+        return new Date(`${trimmed}:00+03:00`);
+    }
+    return new Date(trimmed);
+}
+function formatNairobiDate(date, options = {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+}) {
+    return new Date(date).toLocaleDateString("en-KE", {
+        ...options,
+        timeZone: exports.NAIROBI_TIMEZONE,
+    });
+}
+function isValidHttpsUrl(url) {
+    if (!url || !url.trim())
+        return true;
+    try {
+        const parsed = new URL(url.trim());
+        return parsed.protocol === "https:";
+    }
+    catch {
+        return false;
+    }
+}
+//# sourceMappingURL=helpers.js.map

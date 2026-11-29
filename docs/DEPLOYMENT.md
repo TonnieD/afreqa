@@ -104,8 +104,15 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
    $env:DATABASE_URL="postgresql://afreqa_app:<APP_PASSWORD>@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&pgbouncer=true&connect_timeout=10"
    pnpm db:deploy
    ```
-5. **Provision Super Admin & Verify**:
+5. **Provision Super Admin, Seed Operational Content (Dry-Run First), & Verify**:
    ```powershell
+   # 1. Preview operational seed counts (0 writes)
+   pnpm --filter @afreqa/core seed:operational --dry-run
+
+   # 2. Apply operational seed (events, artists, phases, FAQs, partners, settings — never touches users/subscribers/merch)
+   pnpm --filter @afreqa/core seed:operational --confirm
+
+   # 3. Provision Super Admin & verify dual-role schema
    pnpm --filter @afreqa/core create-admin --email="ops@afreqa.com" --role="SUPER_ADMIN"
    pnpm --filter @afreqa/core neon:verify
    ```

@@ -14,9 +14,5 @@ export interface StorageProvider {
     getStream(key: string): Promise<Readable>;
     exists(key: string): Promise<boolean>;
 }
-/**
- * Resolves a stored media reference (static path, external URL, or storage key)
- * into a browser-usable URL.
- */
-export declare function resolveMediaUrl(keyOrUrl: string | null | undefined, provider?: Pick<StorageProvider, "getUrl">): string;
+export { resolveMediaUrl } from "./media-url.js";
 //# sourceMappingURL=StorageProvider.d.ts.map

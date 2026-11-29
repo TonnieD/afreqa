@@ -15,4 +15,5 @@ export * from "./mailer/index.js";
 export * from "./queue/index.js";
 export * from "./messaging/index.js";
 export * from "./payments/index.js";
+export * from "./events/helpers.js";
 export { z } from "zod";

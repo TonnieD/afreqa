@@ -60,7 +60,11 @@ export default async function EditEventPage({ params }: EditEventPageProps) {
     slug: event.slug,
     tagline: event.tagline,
     description: event.description,
+    pastSummary: event.pastSummary,
     posterUrl: event.posterUrl,
+    heroImageUrl: event.heroImageUrl,
+    isFeatured: event.isFeatured,
+    photosUrl: event.photosUrl,
     date: event.date.toISOString(),
     doorsOpen: event.doorsOpen,
     doorsClose: event.doorsClose,
@@ -72,10 +76,13 @@ export default async function EditEventPage({ params }: EditEventPageProps) {
     refundPolicy: event.refundPolicy,
     externalTicketUrl: event.externalTicketUrl,
     status: event.status as "DRAFT" | "PUBLISHED" | "ARCHIVED",
-    lineupDroppingSoon: event.description?.includes("<!-- LINEUP_DROPPING_SOON -->") ?? false,
+    lineupDroppingSoon:
+      event.lineupDroppingSoon ||
+      (event.description?.includes("<!-- LINEUP_DROPPING_SOON -->") ?? false),
     ticketPhases: event.ticketPhases.map((tp) => ({
       id: tp.id,
       name: tp.name,
+      description: tp.description,
       priceKes: tp.priceKes,
       status: tp.status as "UPCOMING" | "ON_SALE" | "SOLD_OUT",
       externalUrl: tp.externalUrl,

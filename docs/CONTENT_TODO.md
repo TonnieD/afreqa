@@ -33,8 +33,9 @@ Every real person, real phone number, and third-party brand currently in `packag
 | **Ticketing Partner** | `"HustleSasa"` (`https://afreqamusicfestival.hustlesasa.shop/`) | `seed.ts` lines 51–53, 351 | **Confirm with Afreqa** |
 | **Rideshare Brands** | `"Uber / Bolt"` | `seed.ts` lines 186, 338 | **Confirm with Afreqa** |
 | **Named DJs (`isFictional: false`)** | `"Coco Kahi"`, `"Mike Muema"`, `"Nayäkaze"`, `"Shock"`, `"Ryte"`, `"Z4V3"`, `"Alex Gvng Gvng"`, `"The Arkitekt"`, `"DJ Myth"` | `seed.ts` lines 78–141 | **Confirm with Afreqa** |
-| **Reservations Phone** | `"0702 665 665"` (VIP & Table Reservations in Halloween XP description) | `seed.ts` lines 163, 177 | **Confirm with Afreqa** |
-| **Support WhatsApp** | `"+254 700 000 000"` (`whatsapp.number` in `SiteSetting`) | `seed.ts` line 62 | **Confirm with Afreqa** |
+| **Reservations Phone** | `"0702 665 665"` (removed from `seed:operational` Halloween XP description) | `seed.ts` / Halloween XP | **Needs confirmation from Afreqa** |
+| **Table Booking Email** | `"tables@afreqa.com"` (removed from `seed:operational` / `SiteSetting`) | `EventForm` placeholder | **Needs confirmation from Afreqa** |
+| **Support WhatsApp** | `"+254 700 000 000"` (`whatsapp.number` omitted from `seed:operational`) | `seed.ts` line 62 | **Needs confirmation from Afreqa** |
 | **Env WhatsApp Phone** | `"+254743836164"` (`WHATSAPP_PHONE`) | `.env.example` | **Confirm with Afreqa** |
 
 ---
