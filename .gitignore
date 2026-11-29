@@ -9,6 +9,7 @@ out
 # Prisma
 packages/core/prisma/generated
 packages/core/generated
+apps/web/generated
 *.db
 *.db-journal
 

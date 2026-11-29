@@ -36,17 +36,15 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   outputFileTracingIncludes: {
     "/**/*": [
-      "../../packages/core/generated/prisma/libquery_engine-rhel-openssl-3.0.x.so.node",
-      "../../packages/core/generated/prisma/schema.prisma",
-      "../../packages/core/generated/prisma/index.js",
-      "../../packages/core/generated/prisma/default.js",
-      "../../packages/core/prisma/schema.prisma",
+      "generated/prisma/libquery_engine-rhel-openssl-3.0.x.so.node",
+      "generated/prisma/schema.prisma",
     ],
   },
   outputFileTracingExcludes: {
     "/**/*": [
       "**/node_modules/prisma/**",
       "**/node_modules/@prisma/engines/**",
+      "../../packages/core/generated/prisma/libquery_engine-*",
       "**/*query_engine-windows*",
       "**/*query_engine-linux-musl*",
       "**/*query_engine-darwin*",
