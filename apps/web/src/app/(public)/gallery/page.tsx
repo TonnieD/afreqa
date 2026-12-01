@@ -12,6 +12,47 @@ export const metadata = {
     "Explore high-energy photo archives and official after-movies capturing Kenya's electronic dance music movement.",
 };
 
+function parseFeaturedVideoUrl(
+  rawUrl: string | null | undefined,
+): { provider: "youtube" | "vimeo"; providerId: string } | null {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "youtu.be") {
+    const id = parsed.pathname.slice(1).split("/")[0];
+    if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) {
+      return { provider: "youtube", providerId: id };
+    }
+    return null;
+  }
+  if (host === "www.youtube.com" || host === "youtube.com" || host === "m.youtube.com") {
+    const v = parsed.searchParams.get("v");
+    if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) {
+      return { provider: "youtube", providerId: v };
+    }
+    const shortsOrEmbed = parsed.pathname.match(/^\/(?:shorts|embed)\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
+    if (shortsOrEmbed && shortsOrEmbed[1]) {
+      return { provider: "youtube", providerId: shortsOrEmbed[1] };
+    }
+    return null;
+  }
+  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+    const match = parsed.pathname.match(/^\/(?:video\/)?(\d{5,12})(?:\/|$)/);
+    if (match && match[1]) {
+      return { provider: "vimeo", providerId: match[1] };
+    }
+  }
+  return null;
+}
+
 export default async function GalleryPage() {
   let albums: Array<{
     id: string;
@@ -23,15 +64,33 @@ export default async function GalleryPage() {
     videoCount: number;
     year: string;
   }> = [];
+  let featuredVideo: {
+    provider: "youtube" | "vimeo";
+    providerId: string;
+    title: string;
+  } | null = null;
 
   try {
-    const dbAlbums = await db.album.findMany({
-      where: { visibility: "PUBLISHED" },
-      orderBy: { sortOrder: "asc" },
-      include: {
-        _count: { select: { media: true } },
-      },
-    });
+    const [dbAlbums, videoSettings] = await Promise.all([
+      db.album.findMany({
+        where: { visibility: "PUBLISHED" },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          _count: { select: { media: true } },
+        },
+      }),
+      db.siteSetting.findMany({
+        where: {
+          key: {
+            in: [
+              "gallery.featuredVideoEnabled",
+              "gallery.featuredVideoUrl",
+              "gallery.featuredVideoTitle",
+            ],
+          },
+        },
+      }),
+    ]);
 
     albums = dbAlbums.map((a) => ({
       id: a.id,
@@ -43,6 +102,19 @@ export default async function GalleryPage() {
       videoCount: 0,
       year: new Date(a.createdAt).getFullYear().toString(),
     }));
+
+    const settingsMap = new Map(videoSettings.map((s) => [s.key, s.value]));
+    if (settingsMap.get("gallery.featuredVideoEnabled") === "true") {
+      const parsedVideo = parseFeaturedVideoUrl(settingsMap.get("gallery.featuredVideoUrl"));
+      if (parsedVideo) {
+        featuredVideo = {
+          ...parsedVideo,
+          title:
+            settingsMap.get("gallery.featuredVideoTitle")?.trim() ||
+            "Official After-Movie",
+        };
+      }
+    }
   } catch {
     // Return empty album list if DB is unavailable
   }
@@ -63,25 +135,24 @@ export default async function GalleryPage() {
         </p>
       </section>
 
-      {/* 2. Featured Official After-Movie */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      {/* 2. Featured Official After-Movie (Only when enabled & configured in SiteSetting) */}
+      {featuredVideo && (
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mb-4 flex items-center gap-2">
             <Film className="w-4 h-4 text-pink-400" />
             <h2 className="font-display font-bold text-lg text-white uppercase tracking-wide">
-              Featured Festival Teaser
+              {featuredVideo.title}
             </h2>
           </div>
-          <span className="text-xs font-mono text-zinc-400">1080p Transcode</span>
-        </div>
 
-        <VideoPlayer
-          title="Afreqa: Resonance Official Festival Teaser"
-          posterUrl="/images/afreqa-live-crowd.jpg"
-          provider="youtube"
-          providerId="dQw4w9WgXcQ"
-        />
-      </section>
+          <VideoPlayer
+            title={featuredVideo.title}
+            posterUrl="/images/afreqa-live-crowd.jpg"
+            provider={featuredVideo.provider}
+            providerId={featuredVideo.providerId}
+          />
+        </section>
+      )}
 
       {/* 3. Festival Editions Albums Grid */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">

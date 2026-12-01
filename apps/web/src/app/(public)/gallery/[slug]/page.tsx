@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db, extractGoogleDriveFolderId, resolveMediaUrl } from "@afreqa/core";
-import { ShieldAlert, ArrowLeft, Camera, Film, FolderHeart, ArrowUpRight } from "lucide-react";
+import { ShieldAlert, ArrowLeft, Camera, Film } from "lucide-react";
 import { AlbumView } from "@/components/media/AlbumView";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
 import { DriveFolderEmbed } from "@/components/media/DriveFolderEmbed";
@@ -192,51 +192,6 @@ export default async function AlbumDetailPage({ params }: AlbumPageProps) {
           downloadProtection={isDemoOrPublicBlob ? "DISABLED" : albumData.downloadProtection}
         />
       </section>
-
-      {/* Google Drive Live Folder Browser */}
-      {slug === "halloween-alloy" && (
-        <section className="space-y-4 pt-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
-            <div className="flex items-center gap-2">
-              <FolderHeart className="w-5 h-5 text-pink-400" />
-              <div>
-                <h2 className="font-display font-bold text-lg text-white uppercase tracking-wide">
-                  Google Drive Live Vault Explorer
-                </h2>
-                <p className="text-xs text-zinc-400">
-                  Full uncompressed gallery synced directly from the Afreqa photography team.
-                </p>
-              </div>
-            </div>
-            <a
-              href={process.env.NEXT_PUBLIC_HALLOWEEN_PHOTOS_URL || "https://drive.google.com/drive/folders/1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-mono text-pink-400 transition"
-            >
-              <span>Open in Full Google Drive</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          <div className="rounded-3xl border border-white/15 overflow-hidden bg-black/80 shadow-2xl">
-            <div className="bg-[#12141c] px-4 py-3 border-b border-white/10 flex items-center justify-between text-xs font-mono text-zinc-400">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-zinc-200">Google Drive: Afreqa Halloween XP</span>
-              </div>
-              <span className="text-[11px] text-zinc-500 hidden sm:inline">Drive Folder ID: 1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA</span>
-            </div>
-            <iframe
-              src="https://drive.google.com/embeddedfolderview?id=1EKHSU4PsGTeNACb7GM6ST-mGbslRuiKA#grid"
-              className="w-full h-[620px] border-0 bg-[#0c0d12]"
-              title="Afreqa Halloween Google Drive Vault"
-              loading="lazy"
-              allow="fullscreen"
-            />
-          </div>
-        </section>
-      )}
     </div>
   );
 }
