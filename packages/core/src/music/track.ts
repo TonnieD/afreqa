@@ -178,6 +178,51 @@ export function parseTrackSourceUrl(
   return { ok: false, error: "Unsupported track provider." };
 }
 
+/**
+ * Auto-detects the track provider from a pasted https:// track link and validates it.
+ */
+export function detectTrackProviderFromUrl(rawUrl: string): TrackProviderName | null {
+  const cleaned = stripControlChars(rawUrl || "").trim();
+  if (!cleaned) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host === "open.spotify.com") return "SPOTIFY";
+  if (host === "soundcloud.com") return "SOUNDCLOUD";
+  if (
+    host === "youtube.com" ||
+    host === "www.youtube.com" ||
+    host === "m.youtube.com" ||
+    host === "youtu.be"
+  ) {
+    return "YOUTUBE";
+  }
+  return null;
+}
+
+export function parseAnyTrackSourceUrl(
+  rawUrl: string,
+): { ok: true; value: ParsedTrackSource } | { ok: false; error: string } {
+  const cleaned = stripControlChars(rawUrl || "").trim();
+  if (!cleaned) {
+    return { ok: false, error: "Paste a full Spotify, SoundCloud, or YouTube track link." };
+  }
+  const provider = detectTrackProviderFromUrl(cleaned);
+  if (!provider) {
+    return {
+      ok: false,
+      error:
+        "Paste a full https:// link from open.spotify.com/track/..., soundcloud.com/..., or youtube.com/youtu.be.",
+    };
+  }
+  return parseTrackSourceUrl(provider, cleaned);
+}
+
 export function selectCurrentTrackPick<T extends TrackSelectionInput>(
   picks: T[],
   now: Date = new Date(),

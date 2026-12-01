@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
-import { Flame, ArrowUpRight, Share2, Play, Disc3, Check } from "lucide-react";
+import { Flame, ArrowUpRight, Share2, Check } from "lucide-react";
 
 export interface PublicTrackPick {
   id: string;
@@ -26,7 +25,6 @@ export function TrackOfTheWeek({
   pastPicks = [],
   pastPicksVisible = true,
 }: TrackOfTheWeekProps) {
-  const [loaded, setLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
 
   if (!currentTrack) {
@@ -83,9 +81,11 @@ export function TrackOfTheWeek({
               <h3 className="font-display font-black text-3xl sm:text-5xl text-white tracking-tight">
                 {currentTrack.title}
               </h3>
-              <p className="text-base sm:text-lg text-zinc-300 font-medium">
-                By <span className="text-white font-bold">{currentTrack.artist}</span>
-              </p>
+              {currentTrack.artist && (
+                <p className="text-base sm:text-lg text-zinc-300 font-medium">
+                  By <span className="text-white font-bold">{currentTrack.artist}</span>
+                </p>
+              )}
             </div>
 
             {currentTrack.note && (
@@ -110,49 +110,19 @@ export function TrackOfTheWeek({
           </div>
 
           <div className="lg:col-span-6">
-            {loaded ? (
-              <div className="rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
-                <iframe
-                  title={`${currentTrack.title} by ${currentTrack.artist} (${providerLabel} player)`}
-                  src={currentTrack.embedUrl}
-                  width="100%"
-                  height={currentTrack.provider === "YOUTUBE" ? 315 : 352}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
-                  allow="encrypted-media; picture-in-picture"
-                  className="w-full border-0"
-                />
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setLoaded(true)}
-                className="group relative w-full h-[315px] sm:h-[352px] rounded-2xl overflow-hidden border border-white/15 bg-[#07040d] flex flex-col items-center justify-center gap-4 text-center p-6 hover:border-pink-500/50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
-                aria-label={`Load ${providerLabel} player for ${currentTrack.title} by ${currentTrack.artist}`}
-              >
-                {currentTrack.coverSrc ? (
-                  <Image
-                    src={currentTrack.coverSrc}
-                    alt={`${currentTrack.title} cover`}
-                    fill
-                    unoptimized
-                    sizes="(max-width: 1024px) 100vw, 50vw"
-                    className="object-cover opacity-40 group-hover:opacity-50 transition"
-                  />
-                ) : (
-                  <Disc3 className="w-12 h-12 text-pink-400/50" />
-                )}
-                <div className="relative z-10 flex flex-col items-center gap-3">
-                  <span className="w-16 h-16 rounded-full bg-pink-600 group-hover:bg-pink-500 text-white flex items-center justify-center shadow-xl transition-transform group-hover:scale-105">
-                    <Play className="w-7 h-7 ml-0.5 fill-current" />
-                  </span>
-                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-white">
-                    Click to load {providerLabel} player
-                  </span>
-                </div>
-              </button>
-            )}
+            <div className="rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
+              <iframe
+                title={`${currentTrack.title}${currentTrack.artist ? ` by ${currentTrack.artist}` : ""} (${providerLabel} player)`}
+                src={currentTrack.embedUrl}
+                width="100%"
+                height={currentTrack.provider === "YOUTUBE" ? 315 : 352}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                allow="encrypted-media; picture-in-picture"
+                className="w-full border-0"
+              />
+            </div>
           </div>
         </div>
       </div>

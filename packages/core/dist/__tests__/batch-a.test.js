@@ -57,6 +57,23 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
         (0, vitest_1.expect)(() => (0, track_js_1.buildTrackEmbedUrl)("SPOTIFY", "../evil")).toThrow();
         (0, vitest_1.expect)(() => (0, track_js_1.buildTrackEmbedUrl)("YOUTUBE", "bad")).toThrow();
     });
+    (0, vitest_1.it)("auto-detects provider from link alone via parseAnyTrackSourceUrl", () => {
+        const sp = (0, track_js_1.parseAnyTrackSourceUrl)("https://open.spotify.com/track/0LUpXQGq7v5r4e25wRkFz5");
+        (0, vitest_1.expect)(sp.ok).toBe(true);
+        if (sp.ok)
+            (0, vitest_1.expect)(sp.value.provider).toBe("SPOTIFY");
+        const sc = (0, track_js_1.parseAnyTrackSourceUrl)("https://soundcloud.com/creeds/push-up");
+        (0, vitest_1.expect)(sc.ok).toBe(true);
+        if (sc.ok)
+            (0, vitest_1.expect)(sc.value.provider).toBe("SOUNDCLOUD");
+        const yt = (0, track_js_1.parseAnyTrackSourceUrl)("https://youtu.be/dQw4w9WgXcQ");
+        (0, vitest_1.expect)(yt.ok).toBe(true);
+        if (yt.ok)
+            (0, vitest_1.expect)(yt.value.provider).toBe("YOUTUBE");
+        (0, vitest_1.expect)((0, track_js_1.parseAnyTrackSourceUrl)("https://spotify.link/abc").ok).toBe(false);
+        (0, vitest_1.expect)((0, track_js_1.parseAnyTrackSourceUrl)("https://on.soundcloud.com/abc").ok).toBe(false);
+        (0, vitest_1.expect)((0, track_js_1.parseAnyTrackSourceUrl)("https://evil.com/track/123").ok).toBe(false);
+    });
 });
 (0, vitest_1.describe)("Batch A: Track selection & Nairobi Monday helper", () => {
     (0, vitest_1.it)("returns null when no picks, only drafts, or only future picks exist", () => {

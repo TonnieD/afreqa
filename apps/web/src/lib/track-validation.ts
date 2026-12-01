@@ -1,8 +1,7 @@
 import {
+  parseAnyTrackSourceUrl,
   parseNairobiDateTimeInput,
-  parseTrackSourceUrl,
   stripControlChars,
-  type TrackProviderName,
 } from "@afreqa/core";
 
 function cleanField(raw: unknown, maxLen: number): string {
@@ -11,25 +10,14 @@ function cleanField(raw: unknown, maxLen: number): string {
 }
 
 export function validateTrackPayload(body: Record<string, unknown>) {
-  const title = cleanField(body.title, 120);
-  if (!title) return { ok: false as const, error: "Title is required (max 120 chars)." };
-
-  const artist = cleanField(body.artist, 120);
-  if (!artist) return { ok: false as const, error: "Artist is required (max 120 chars)." };
-
-  const rawProvider = typeof body.provider === "string" ? body.provider.trim().toUpperCase() : "";
-  if (rawProvider !== "SPOTIFY" && rawProvider !== "SOUNDCLOUD" && rawProvider !== "YOUTUBE") {
-    return { ok: false as const, error: "Provider must be SPOTIFY, SOUNDCLOUD, or YOUTUBE." };
-  }
-  const provider = rawProvider as TrackProviderName;
-
-  const parsedSource = parseTrackSourceUrl(
-    provider,
-    typeof body.sourceUrl === "string" ? body.sourceUrl : "",
-  );
+  const rawSourceUrl = typeof body.sourceUrl === "string" ? body.sourceUrl : "";
+  const parsedSource = parseAnyTrackSourceUrl(rawSourceUrl);
   if (!parsedSource.ok) {
     return { ok: false as const, error: parsedSource.error };
   }
+
+  const title = cleanField(body.title, 120) || "Track of the Week";
+  const artist = cleanField(body.artist, 120) || "";
 
   const note = cleanField(body.note, 280) || null;
   if (typeof body.note === "string" && stripControlChars(body.note).trim().length > 280) {
@@ -42,13 +30,13 @@ export function validateTrackPayload(body: Record<string, unknown>) {
       : null;
 
   const startsAtRaw = typeof body.startsAt === "string" ? body.startsAt.trim() : "";
-  if (!startsAtRaw) return { ok: false as const, error: "Start date/time is required." };
-  const startsAt = parseNairobiDateTimeInput(startsAtRaw);
+  const startsAt = startsAtRaw ? parseNairobiDateTimeInput(startsAtRaw) : new Date();
   if (Number.isNaN(startsAt.getTime())) {
     return { ok: false as const, error: "Invalid start date/time." };
   }
 
-  const rawStatus = typeof body.status === "string" ? body.status.trim().toUpperCase() : "DRAFT";
+  const rawStatus =
+    typeof body.status === "string" ? body.status.trim().toUpperCase() : "PUBLISHED";
   if (rawStatus !== "DRAFT" && rawStatus !== "PUBLISHED") {
     return { ok: false as const, error: "Status must be DRAFT or PUBLISHED." };
   }
@@ -58,7 +46,7 @@ export function validateTrackPayload(body: Record<string, unknown>) {
     data: {
       title,
       artist,
-      provider,
+      provider: parsedSource.value.provider,
       sourceUrl: parsedSource.value.canonicalUrl,
       embedId: parsedSource.value.embedId,
       note,

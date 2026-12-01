@@ -8,7 +8,7 @@ import {
 } from "@afreqa/core/events";
 import {
   getNextMondayNairobiInput,
-  parseTrackSourceUrl,
+  parseAnyTrackSourceUrl,
   selectCurrentTrackPick,
   type TrackProviderName,
 } from "@afreqa/core/music";
@@ -46,14 +46,9 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
   const [deleteTarget, setDeleteTarget] = useState<TrackRow | null>(null);
 
   const [form, setForm] = useState({
-    title: "",
-    artist: "",
-    provider: "SPOTIFY" as TrackProviderName,
     sourceUrl: "",
-    note: "",
-    coverUrl: "",
     startsAt: getNextMondayNairobiInput(),
-    status: "DRAFT" as "DRAFT" | "PUBLISHED",
+    status: "PUBLISHED" as "DRAFT" | "PUBLISHED",
   });
 
   const now = useMemo(() => new Date(), [tracks]);
@@ -78,21 +73,16 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
   }, [tracks, currentPick, now]);
 
   const parsedPreview = useMemo(
-    () => parseTrackSourceUrl(form.provider, form.sourceUrl),
-    [form.provider, form.sourceUrl],
+    () => parseAnyTrackSourceUrl(form.sourceUrl),
+    [form.sourceUrl],
   );
 
   const openNew = () => {
     setEditingId(null);
     setForm({
-      title: "",
-      artist: "",
-      provider: "SPOTIFY",
       sourceUrl: "",
-      note: "",
-      coverUrl: "",
-      startsAt: getNextMondayNairobiInput(),
-      status: "DRAFT",
+      startsAt: formatNairobiDateTimeInput(new Date()),
+      status: "PUBLISHED",
     });
     setError(null);
     setFieldErrors({});
@@ -102,12 +92,7 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
   const openEdit = (t: TrackRow) => {
     setEditingId(t.id);
     setForm({
-      title: t.title,
-      artist: t.artist,
-      provider: t.provider,
       sourceUrl: t.sourceUrl,
-      note: t.note || "",
-      coverUrl: t.coverUrl || "",
       startsAt: formatNairobiDateTimeInput(t.startsAt),
       status: t.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
     });
@@ -119,12 +104,7 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
   const openDuplicate = (t: TrackRow) => {
     setEditingId(null);
     setForm({
-      title: `${t.title} (Copy)`.slice(0, 120),
-      artist: t.artist,
-      provider: t.provider,
       sourceUrl: t.sourceUrl,
-      note: t.note || "",
-      coverUrl: t.coverUrl || "",
       startsAt: getNextMondayNairobiInput(),
       status: "DRAFT",
     });
@@ -137,8 +117,6 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
     e.preventDefault();
     setError(null);
     const errs: Record<string, string> = {};
-    if (!form.title.trim()) errs.title = "Title is required.";
-    if (!form.artist.trim()) errs.artist = "Artist is required.";
     if (!parsedPreview.ok) errs.sourceUrl = parsedPreview.error;
     if (!form.startsAt.trim()) errs.startsAt = "Start date/time is required.";
     setFieldErrors(errs);
@@ -256,66 +234,9 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="track-title" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Title (max 120) *
-              </label>
-              <input
-                id="track-title"
-                type="text"
-                maxLength={120}
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                aria-invalid={Boolean(fieldErrors.title)}
-                aria-describedby={fieldErrors.title ? "track-title-err" : undefined}
-                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
-              />
-              {fieldErrors.title && (
-                <p id="track-title-err" role="alert" className="text-[11px] text-red-400 mt-1">
-                  {fieldErrors.title}
-                </p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="track-artist" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Artist (max 120) *
-              </label>
-              <input
-                id="track-artist"
-                type="text"
-                maxLength={120}
-                value={form.artist}
-                onChange={(e) => setForm({ ...form, artist: e.target.value })}
-                aria-invalid={Boolean(fieldErrors.artist)}
-                aria-describedby={fieldErrors.artist ? "track-artist-err" : undefined}
-                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
-              />
-              {fieldErrors.artist && (
-                <p id="track-artist-err" role="alert" className="text-[11px] text-red-400 mt-1">
-                  {fieldErrors.artist}
-                </p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="track-provider" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Provider *
-              </label>
-              <select
-                id="track-provider"
-                value={form.provider}
-                onChange={(e) =>
-                  setForm({ ...form, provider: e.target.value as TrackProviderName })
-                }
-                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
-              >
-                <option value="SPOTIFY">Spotify</option>
-                <option value="SOUNDCLOUD">SoundCloud</option>
-                <option value="YOUTUBE">YouTube</option>
-              </select>
-            </div>
-            <div>
+            <div className="md:col-span-2">
               <label htmlFor="track-sourceUrl" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Full Track Link (https://) *
+                Track Link (Spotify, SoundCloud, or YouTube https:// link) *
               </label>
               <input
                 id="track-sourceUrl"
@@ -366,43 +287,18 @@ export function TrackOfTheWeekManager({ initialTracks }: TrackOfTheWeekManagerPr
                 <option value="PUBLISHED">PUBLISHED</option>
               </select>
             </div>
-            <div className="md:col-span-2">
-              <label htmlFor="track-note" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Curator Note (optional, max 280 chars)
-              </label>
-              <textarea
-                id="track-note"
-                rows={2}
-                maxLength={280}
-                value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label htmlFor="track-coverUrl" className="block text-[11px] font-mono uppercase text-zinc-400 mb-1">
-                Cover Image (optional Blob/static key or https:// URL)
-              </label>
-              <input
-                id="track-coverUrl"
-                type="text"
-                value={form.coverUrl}
-                onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono"
-              />
-            </div>
           </div>
 
           {parsedPreview.ok && (
             <div className="space-y-2 pt-2 border-t border-white/10">
               <div className="text-[11px] font-mono text-emerald-400">
-                Embed Preview (ID: {parsedPreview.value.embedId})
+                {parsedPreview.value.provider} Embed Preview (ID: {parsedPreview.value.embedId})
               </div>
               <iframe
                 title="Track preview"
                 src={parsedPreview.value.embedUrl}
                 width="100%"
-                height={form.provider === "YOUTUBE" ? 220 : 152}
+                height={parsedPreview.value.provider === "YOUTUBE" ? 220 : 152}
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"

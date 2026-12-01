@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   parseTrackSourceUrl,
+  parseAnyTrackSourceUrl,
   buildTrackEmbedUrl,
   selectCurrentTrackPick,
   selectPastTrackPicks,
@@ -88,6 +89,24 @@ describe("Batch A: Track of the Week URL parsing & embed builder", () => {
 
     expect(() => buildTrackEmbedUrl("SPOTIFY", "../evil")).toThrow();
     expect(() => buildTrackEmbedUrl("YOUTUBE", "bad")).toThrow();
+  });
+
+  it("auto-detects provider from link alone via parseAnyTrackSourceUrl", () => {
+    const sp = parseAnyTrackSourceUrl("https://open.spotify.com/track/0LUpXQGq7v5r4e25wRkFz5");
+    expect(sp.ok).toBe(true);
+    if (sp.ok) expect(sp.value.provider).toBe("SPOTIFY");
+
+    const sc = parseAnyTrackSourceUrl("https://soundcloud.com/creeds/push-up");
+    expect(sc.ok).toBe(true);
+    if (sc.ok) expect(sc.value.provider).toBe("SOUNDCLOUD");
+
+    const yt = parseAnyTrackSourceUrl("https://youtu.be/dQw4w9WgXcQ");
+    expect(yt.ok).toBe(true);
+    if (yt.ok) expect(yt.value.provider).toBe("YOUTUBE");
+
+    expect(parseAnyTrackSourceUrl("https://spotify.link/abc").ok).toBe(false);
+    expect(parseAnyTrackSourceUrl("https://on.soundcloud.com/abc").ok).toBe(false);
+    expect(parseAnyTrackSourceUrl("https://evil.com/track/123").ok).toBe(false);
   });
 });
 

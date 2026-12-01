@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.buildTrackEmbedUrl = buildTrackEmbedUrl;
 exports.parseTrackSourceUrl = parseTrackSourceUrl;
+exports.detectTrackProviderFromUrl = detectTrackProviderFromUrl;
+exports.parseAnyTrackSourceUrl = parseAnyTrackSourceUrl;
 exports.selectCurrentTrackPick = selectCurrentTrackPick;
 exports.selectPastTrackPicks = selectPastTrackPicks;
 exports.getNextMondayNairobiInput = getNextMondayNairobiInput;
@@ -152,6 +154,49 @@ function parseTrackSourceUrl(provider, rawUrl) {
         };
     }
     return { ok: false, error: "Unsupported track provider." };
+}
+/**
+ * Auto-detects the track provider from a pasted https:// track link and validates it.
+ */
+function detectTrackProviderFromUrl(rawUrl) {
+    const cleaned = (0, helpers_js_1.stripControlChars)(rawUrl || "").trim();
+    if (!cleaned)
+        return null;
+    let parsed;
+    try {
+        parsed = new URL(cleaned);
+    }
+    catch {
+        return null;
+    }
+    if (parsed.protocol !== "https:")
+        return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "open.spotify.com")
+        return "SPOTIFY";
+    if (host === "soundcloud.com")
+        return "SOUNDCLOUD";
+    if (host === "youtube.com" ||
+        host === "www.youtube.com" ||
+        host === "m.youtube.com" ||
+        host === "youtu.be") {
+        return "YOUTUBE";
+    }
+    return null;
+}
+function parseAnyTrackSourceUrl(rawUrl) {
+    const cleaned = (0, helpers_js_1.stripControlChars)(rawUrl || "").trim();
+    if (!cleaned) {
+        return { ok: false, error: "Paste a full Spotify, SoundCloud, or YouTube track link." };
+    }
+    const provider = detectTrackProviderFromUrl(cleaned);
+    if (!provider) {
+        return {
+            ok: false,
+            error: "Paste a full https:// link from open.spotify.com/track/..., soundcloud.com/..., or youtube.com/youtu.be.",
+        };
+    }
+    return parseTrackSourceUrl(provider, cleaned);
 }
 function selectCurrentTrackPick(picks, now = new Date()) {
     const nowMs = now.getTime();
