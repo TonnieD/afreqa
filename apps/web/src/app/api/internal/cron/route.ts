@@ -7,7 +7,8 @@ import {
   getStorageDriverName,
   getStorageProvider,
   QUEUE_NAMES,
-  sendEmail,
+  sendBudgetedEmail,
+  processCampaignJob,
   renderVerificationEmail,
   renderWelcomeEmail,
   cleanAbandonedTusUploads,
@@ -21,8 +22,14 @@ import { verifyCronSecret } from "@/lib/host-adapter";
 
 export const dynamic = "force-dynamic";
 
-const MAX_BATCH_SIZE = 5;
-const MAX_RUNTIME_MS = 8000;
+const MAX_BATCH_SIZE = Math.max(
+  1,
+  Math.min(25, Number.parseInt(process.env.CRON_BATCH_SIZE || "5", 10) || 5),
+);
+const MAX_RUNTIME_MS = Math.max(
+  2000,
+  Math.min(25000, Number.parseInt(process.env.CRON_MAX_RUNTIME_MS || "8000", 10) || 8000),
+);
 
 async function handleCron(req: NextRequest) {
   const startedAt = Date.now();
@@ -75,13 +82,20 @@ async function handleCron(req: NextRequest) {
             verifyUrl,
             tokenExpiresHours,
           });
-          await sendEmail({
-            to: email,
-            subject: "Confirm your Afreqa Frequency [Verification Required]",
-            html,
-          });
-          await boss.complete(QUEUE_NAMES.EMAIL_VERIFICATION, job.id);
-          summary.verificationSent++;
+          const res = await sendBudgetedEmail(
+            {
+              to: email,
+              subject: "Confirm your Afreqa Frequency [Verification Required]",
+              html,
+            },
+            "verification",
+          );
+          if (res.status === "sent" || res.status === "skipped_allowlist") {
+            await boss.complete(QUEUE_NAMES.EMAIL_VERIFICATION, job.id);
+            if (res.status === "sent") summary.verificationSent++;
+          } else {
+            await boss.fail(QUEUE_NAMES.EMAIL_VERIFICATION, job.id, { reason: res.status });
+          }
         } catch (err) {
           await boss.fail(QUEUE_NAMES.EMAIL_VERIFICATION, job.id, { error: String(err) });
         }
@@ -99,13 +113,20 @@ async function handleCron(req: NextRequest) {
             whatsappCommunityUrl,
             vcardUrl,
           });
-          await sendEmail({
-            to: email,
-            subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
-            html,
-          });
-          await boss.complete(QUEUE_NAMES.EMAIL_WELCOME, job.id);
-          summary.welcomeSent++;
+          const res = await sendBudgetedEmail(
+            {
+              to: email,
+              subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
+              html,
+            },
+            "welcome",
+          );
+          if (res.status === "sent" || res.status === "skipped_allowlist") {
+            await boss.complete(QUEUE_NAMES.EMAIL_WELCOME, job.id);
+            if (res.status === "sent") summary.welcomeSent++;
+          } else {
+            await boss.fail(QUEUE_NAMES.EMAIL_WELCOME, job.id, { reason: res.status });
+          }
         } catch (err) {
           await boss.fail(QUEUE_NAMES.EMAIL_WELCOME, job.id, { error: String(err) });
         }
@@ -116,20 +137,15 @@ async function handleCron(req: NextRequest) {
           summary.timedOut = true;
           break;
         }
-        const { campaignId, subscriberId, email, subject, html } = job.data;
         try {
-          await sendEmail({ to: email, subject, html });
-          await db.campaignRecipient.updateMany({
-            where: { campaignId, subscriberId },
-            data: { status: "SENT", sentAt: new Date() },
-          });
-          await boss.complete(QUEUE_NAMES.EMAIL_CAMPAIGN, job.id);
-          summary.campaignSent++;
+          const jobRes = await processCampaignJob(job.data);
+          if (jobRes.outcome === "budget_exceeded" || jobRes.outcome === "unconfigured") {
+            await boss.fail(QUEUE_NAMES.EMAIL_CAMPAIGN, job.id, { reason: jobRes.outcome });
+          } else {
+            await boss.complete(QUEUE_NAMES.EMAIL_CAMPAIGN, job.id);
+            if (jobRes.outcome === "sent") summary.campaignSent++;
+          }
         } catch (err) {
-          await db.campaignRecipient.updateMany({
-            where: { campaignId, subscriberId },
-            data: { status: "FAILED" },
-          });
           await boss.fail(QUEUE_NAMES.EMAIL_CAMPAIGN, job.id, { error: String(err) });
         }
       }
@@ -140,13 +156,20 @@ async function handleCron(req: NextRequest) {
           break;
         }
         try {
-          await sendEmail({
-            to: job.data.to,
-            subject: job.data.subject,
-            html: job.data.html,
-          });
-          await boss.complete(QUEUE_NAMES.EMAIL_CONTACT_ADMIN, job.id);
-          summary.adminContactSent++;
+          const res = await sendBudgetedEmail(
+            {
+              to: job.data.to,
+              subject: job.data.subject,
+              html: job.data.html,
+            },
+            "admin_notify",
+          );
+          if (res.status === "sent" || res.status === "skipped_allowlist") {
+            await boss.complete(QUEUE_NAMES.EMAIL_CONTACT_ADMIN, job.id);
+            if (res.status === "sent") summary.adminContactSent++;
+          } else {
+            await boss.fail(QUEUE_NAMES.EMAIL_CONTACT_ADMIN, job.id, { reason: res.status });
+          }
         } catch (err) {
           await boss.fail(QUEUE_NAMES.EMAIL_CONTACT_ADMIN, job.id, { error: String(err) });
         }
@@ -176,6 +199,53 @@ async function handleCron(req: NextRequest) {
         where: { key: "cron.lastTempCleanupAt" },
       });
       const lastCleanupMs = lastCleanupSetting ? Number(lastCleanupSetting.value) || 0 : 0;
+
+      // Daily contact/partner/vendor digest when contact.adminNotifyMode === 'daily-digest'
+      const [notifyModeSetting, lastDigestSetting] = await Promise.all([
+        db.siteSetting.findUnique({ where: { key: "contact.adminNotifyMode" } }),
+        db.siteSetting.findUnique({ where: { key: "contact.lastDigestAt" } }),
+      ]);
+      if (notifyModeSetting?.value === "daily-digest") {
+        const lastDigestMs = lastDigestSetting ? Number(lastDigestSetting.value) || 0 : 0;
+        if (nowMs - lastDigestMs >= oneDayMs) {
+          const since = lastDigestMs > 0 ? new Date(lastDigestMs) : new Date(nowMs - oneDayMs);
+          const unread = await db.contactMessage.findMany({
+            where: { isRead: false, createdAt: { gte: since } },
+            orderBy: { createdAt: "desc" },
+            take: 25,
+            select: { name: true, email: true, topic: true, createdAt: true },
+          });
+          if (unread.length > 0) {
+            const adminRecipient =
+              process.env.ADMIN_NOTIFY_EMAIL ||
+              process.env.ADMIN_NOTIFICATION_EMAIL ||
+              process.env.SEED_ADMIN_EMAIL ||
+              "hello@afreqa.com";
+            const listHtml = unread
+              .map(
+                (m) =>
+                  `<li><strong>[${m.topic}]</strong> ${m.name} (${m.email}) — ${m.createdAt.toISOString()}</li>`,
+              )
+              .join("");
+            const digestRes = await sendBudgetedEmail(
+              {
+                to: adminRecipient,
+                subject: `[AFREQA DIGEST] ${unread.length} unread inquiry/application(s)`,
+                html: `<p>Daily summary of unread inquiries:</p><ul>${listHtml}</ul>`,
+              },
+              "admin_notify",
+            );
+            if (digestRes.status === "sent") {
+              summary.adminContactSent++;
+              await db.siteSetting.upsert({
+                where: { key: "contact.lastDigestAt" },
+                create: { key: "contact.lastDigestAt", value: String(nowMs) },
+                update: { value: String(nowMs) },
+              });
+            }
+          }
+        }
+      }
 
       if (nowMs - lastCleanupMs >= oneDayMs) {
         const stalePending = await db.pendingUpload.findMany({

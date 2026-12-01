@@ -26,7 +26,7 @@ Every real person, real phone number, and third-party brand currently in `packag
 
 | Category | Value in `seed.ts` / `.env.example` | Location | Status |
 |---|---|---|---|
-| **Third-party Brand** | `"Tomorrowland"` (`tomorrowland-nye` slug, `"Nairobi's Ultimate Tomorrowland New Year's Eve Festival"`, `"Afreqa Nairobi: A Tomorrowland Halloween XP"`) | `seed.ts` lines 160–262 | **Confirm with Afreqa** |
+| **Third-party Brand** | `"Tomorrowland"` (`tomorrowland-nye` slug, `"Nairobi's Ultimate Tomorrowland New Year's Eve Festival"`, `"Afreqa Nairobi: A Tomorrowland Halloween XP"`, Footer/About copy) | `seed.ts`, `Footer.tsx`, `about/page.tsx` | **Confirm with Afreqa that the Tomorrowland name may be used** |
 | **Venue Name** | `"Alloy Bar & Lounge"` | `seed.ts` lines 161–185 | **Confirm with Afreqa** |
 | **Venue Address** | `"Parklands Road, Westlands"` | `seed.ts` lines 251–269 | **Confirm with Afreqa** |
 | **Venue / Partner** | `"Carnivore Grounds"` | `seed.ts` line 353 | **Confirm with Afreqa** |
@@ -58,6 +58,7 @@ Every real person, real phone number, and third-party brand currently in `packag
 | Page / Section | Current Placeholder Text | Notes / Action Item |
 |---|---|---|
 | **About Page** | Festival fantasy origin story and mission statement for electronic music in East Africa | Afreqa team to review and provide authentic founder story |
+| **Homepage Hero & Experience Pillars (`DRAFT`)** | `"Kenya's Hub for Electronic Dance Music"`, `"The Afreqa Experience"`, `"Monumental Scale. Uncompromising Sound."`, `"Progressive EDM & Festival Anthems"`, `"Community & Connection"`, `"Kenya's Electronic Music Hub"` | **DRAFT** — replaced event-specific / third-party Tomorrowland copy; needs Afreqa approval |
 | **FAQ Page** | Searchable answers reflecting the unconfirmed policies in Section 3 above | Must be verified against Afreqa operations |
 | **Contact Form Topics** | General Enquiries, Sponsorship & Partnerships, Artist Bookings, Media & Press | Recipient email addresses configured in site settings |
 | **Privacy Policy & Terms** | KDPA 2019-aligned privacy terms & cookie notice | Afreqa legal review prior to production launch |

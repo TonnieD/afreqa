@@ -78,27 +78,43 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
         (0, vitest_1.expect)((0, helpers_js_1.partitionPastChronicles)(overnight, 3, new Date("2026-05-02T05:01:00+03:00")).visiblePast).toHaveLength(1);
     });
 });
-(0, vitest_1.describe)("Community 'EDM events this weekend' helpers", () => {
-    (0, vitest_1.it)("computes Friday 12:00 to Sunday 23:59:59.999 Nairobi window from Mon-Sun", () => {
-        // Monday 2026-11-30 00:05 EAT -> upcoming Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
-        const mon = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-11-30T00:05:00+03:00"));
-        (0, vitest_1.expect)(mon.start.toISOString()).toBe(new Date("2026-12-04T12:00:00+03:00").toISOString());
-        (0, vitest_1.expect)(mon.end.toISOString()).toBe(new Date("2026-12-06T23:59:59.999+03:00").toISOString());
-        // Sunday 2026-12-06 23:55 EAT -> same weekend Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
-        const sun = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-12-06T23:55:00+03:00"));
-        (0, vitest_1.expect)(sun.start.toISOString()).toBe(mon.start.toISOString());
-        (0, vitest_1.expect)(sun.end.toISOString()).toBe(mon.end.toISOString());
+(0, vitest_1.describe)("Community 'EDM events this week' helpers", () => {
+    (0, vitest_1.it)("computes rolling 7-day Nairobi window [now, now + 7 days]", () => {
+        const now = new Date("2026-11-30T14:00:00+03:00");
+        const win = (0, helpers_js_1.getNairobiThisWeekWindow)(now);
+        (0, vitest_1.expect)(win.start.toISOString()).toBe(now.toISOString());
+        (0, vitest_1.expect)(win.end.toISOString()).toBe(new Date("2026-12-07T14:00:00+03:00").toISOString());
+    });
+    (0, vitest_1.it)("attributes early-morning hours (<06:00 EAT) to the same Nairobi club night", () => {
+        (0, vitest_1.expect)((0, helpers_js_1.getNairobiNightKey)(new Date("2026-12-05T22:00:00+03:00"))).toBe("2026-12-05");
+        (0, vitest_1.expect)((0, helpers_js_1.getNairobiNightKey)(new Date("2026-12-06T02:30:00+03:00"))).toBe("2026-12-05");
+        (0, vitest_1.expect)((0, helpers_js_1.getNairobiNightKey)(new Date("2026-12-06T14:00:00+03:00"))).toBe("2026-12-06");
     });
     (0, vitest_1.it)("defaults community listing endsAt to startsAt + 8 hours", () => {
         const start = new Date("2026-12-05T20:00:00+03:00");
         (0, vitest_1.expect)((0, helpers_js_1.getCommunityEventEndTime)({ startsAt: start, endsAt: null }).toISOString()).toBe(new Date("2026-12-06T04:00:00+03:00").toISOString());
     });
-    (0, vitest_1.it)("hides community block when a published Afreqa event overlaps the weekend window", () => {
-        const win = (0, helpers_js_1.getNairobiWeekendWindow)(new Date("2026-12-02T12:00:00+03:00"));
-        const overlap = (0, helpers_js_1.hasAfreqaWeekendOverlap)([{ id: "a1", slug: "a1", status: "PUBLISHED", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }], win);
-        (0, vitest_1.expect)(overlap).toBe(true);
-        const draftOnly = (0, helpers_js_1.hasAfreqaWeekendOverlap)([{ id: "a2", slug: "a2", status: "DRAFT", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }], win);
-        (0, vitest_1.expect)(draftOnly).toBe(false);
+    (0, vitest_1.it)("hides only listings on the same Nairobi night as a published Afreqa event when excludeAfreqaNights is true", () => {
+        const now = new Date("2026-12-01T12:00:00+03:00");
+        const afreqaEvents = [
+            { id: "a1", slug: "a1", status: "PUBLISHED", date: new Date("2026-12-05T20:00:00+03:00"), doorsClose: "04:00" },
+        ];
+        const listings = [
+            { id: "same-night", status: "PUBLISHED", startsAt: new Date("2026-12-05T23:00:00+03:00"), endsAt: null },
+            { id: "other-night", status: "PUBLISHED", startsAt: new Date("2026-12-06T18:00:00+03:00"), endsAt: null },
+        ];
+        const filtered = (0, helpers_js_1.selectThisWeekCommunityEvents)(listings, {
+            now,
+            excludeAfreqaNights: true,
+            publishedAfreqaEvents: afreqaEvents,
+        });
+        (0, vitest_1.expect)(filtered.map((x) => x.id)).toEqual(["other-night"]);
+        const unfiltered = (0, helpers_js_1.selectThisWeekCommunityEvents)(listings, {
+            now,
+            excludeAfreqaNights: false,
+            publishedAfreqaEvents: afreqaEvents,
+        });
+        (0, vitest_1.expect)(unfiltered.map((x) => x.id)).toEqual(["same-night", "other-night"]);
     });
     (0, vitest_1.it)("filters ended listings, enforces max 8, and sorts by startsAt", () => {
         const now = new Date("2026-12-05T18:00:00+03:00");
@@ -108,11 +124,11 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
             ...Array.from({ length: 10 }, (_, i) => ({
                 id: `live-${i}`,
                 status: "PUBLISHED",
-                startsAt: new Date(`2026-12-05T${String(19 + (i % 4)).padStart(2, "0")}:${String(i).padStart(2, "0")}:00+03:00`),
+                startsAt: new Date(`2026-12-06T${String(12 + i).padStart(2, "0")}:00:00+03:00`),
                 endsAt: null,
             })),
         ];
-        const selected = (0, helpers_js_1.selectWeekendCommunityEvents)(listings, now, 8);
+        const selected = (0, helpers_js_1.selectThisWeekCommunityEvents)(listings, { now, limit: 8 });
         (0, vitest_1.expect)(selected).toHaveLength(8);
         (0, vitest_1.expect)(selected.some((s) => s.id === "ended" || s.id === "draft")).toBe(false);
     });

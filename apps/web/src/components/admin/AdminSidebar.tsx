@@ -32,7 +32,7 @@ interface AdminSidebarProps {
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Events & Phases", href: "/admin/events", icon: Calendar },
-  { label: "Community Weekend", href: "/admin/community", icon: Sparkles },
+  { label: "This Week Listings", href: "/admin/community", icon: Sparkles },
   { label: "Artists & Lineup", href: "/admin/artists", icon: Users },
   { label: "Inquiries & Inbox", href: "/admin/inquiries", icon: MessageSquare, badge: true },
   { label: "Spotify Playlists", href: "/admin/playlists", icon: Music, minRole: ["SUPER_ADMIN", "ADMIN"] },

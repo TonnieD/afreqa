@@ -22,7 +22,10 @@ export default async function AdminCommunityPage() {
     endsAt: r.endsAt ? r.endsAt.toISOString() : null,
     genres: r.genres,
     priceNote: r.priceNote,
-    linkUrl: r.linkUrl,
+    headliner: r.headliner,
+    performers: r.performers,
+    ticketUrl: r.ticketUrl,
+    infoUrl: r.infoUrl,
     status: r.status,
   }));
 
@@ -30,7 +33,7 @@ export default async function AdminCommunityPage() {
     <div className="space-y-6">
       <div className="pb-6 border-b border-afreqa-chrome-high/10">
         <h1 className="font-display font-extrabold text-2xl text-afreqa-chrome-high uppercase tracking-wide">
-          EDM Events This Weekend
+          EDM Events This Week
         </h1>
         <p className="text-xs text-afreqa-silver-mid mt-1 font-mono">
           Manage third-party Nairobi EDM community listings (text-only, Nairobi GMT+3)

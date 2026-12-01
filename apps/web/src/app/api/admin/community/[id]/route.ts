@@ -52,6 +52,7 @@ export async function PATCH(
       });
       revalidatePath("/");
       revalidatePath("/events");
+      revalidatePath("/this-week");
       return NextResponse.json(updated);
     }
 
@@ -76,6 +77,7 @@ export async function PATCH(
 
     revalidatePath("/");
     revalidatePath("/events");
+    revalidatePath("/this-week");
 
     return NextResponse.json(updated);
   } catch (err) {
@@ -115,6 +117,7 @@ export async function DELETE(
 
   revalidatePath("/");
   revalidatePath("/events");
+  revalidatePath("/this-week");
 
   return NextResponse.json({ ok: true });
 }

@@ -18,7 +18,13 @@ const NAV_LINKS = [
   { label: "Contact", href: "/contact" },
 ];
 
-export function Header({ ticketHref = "/go/tickets/store" }: { ticketHref?: string }) {
+export function Header({
+  ticketHref = "/go/tickets/store",
+  thisWeekCount = 0,
+}: {
+  ticketHref?: string;
+  thisWeekCount?: number;
+}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -89,6 +95,18 @@ export function Header({ ticketHref = "/go/tickets/store" }: { ticketHref?: stri
 
         {/* Right Action Cluster */}
         <div className="flex items-center gap-3 sm:gap-4">
+          {thisWeekCount > 0 && (
+            <Link
+              href="/this-week"
+              className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-md neon-this-week font-display font-bold text-[11px] uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07040d]"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#ec4899]" aria-hidden="true" />
+              <span>This week</span>
+              <span className="font-mono text-[10px] text-[#ec4899] font-bold">
+                {thisWeekCount}
+              </span>
+            </Link>
+          )}
           <AudioWaveIndicator />
 
           {/* Primary "Get Tickets" CTA */}
@@ -114,6 +132,18 @@ export function Header({ ticketHref = "/go/tickets/store" }: { ticketHref?: stri
           </button>
         </div>
       </div>
+
+      {thisWeekCount > 0 && (
+        <div className="md:hidden border-t border-[#ec4899]/30 bg-[#07040d] px-4 py-1.5 flex items-center justify-center">
+          <Link
+            href="/this-week"
+            className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded neon-this-week font-display font-bold text-[10px] uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ec4899]" aria-hidden="true" />
+            <span>This week ({thisWeekCount})</span>
+          </Link>
+        </div>
+      )}
 
       {/* Mobile Drawer Menu */}
       <AnimatePresence>

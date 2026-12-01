@@ -18,6 +18,7 @@ import {
   TrendingUp,
   Sparkles,
 } from "lucide-react";
+import { validateFormFields } from "@/lib/form-validation";
 
 export default function PartnersPage() {
   const [formData, setFormData] = useState({
@@ -36,8 +37,13 @@ export default function PartnersPage() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const check = validateFormFields(e.currentTarget);
+    if (!check.valid) {
+      setError(check.firstMessage || "Please check the highlighted fields.");
+      return;
+    }
     setLoading(true);
     setError(null);
     setSuccess(false);
@@ -303,14 +309,16 @@ export default function PartnersPage() {
               </div>
             )}
 
-            {error && (
-              <div className="mb-6 p-4 rounded-2xl bg-red-950/40 border border-red-500/40 flex items-start gap-3 text-red-400 text-sm">
-                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <p>{error}</p>
-              </div>
-            )}
+            <div aria-live="polite">
+              {error && (
+                <div role="alert" className="mb-6 p-4 rounded-2xl bg-red-950/40 border border-red-500/40 flex items-start gap-3 text-red-400 text-sm">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                  <p>{error}</p>
+                </div>
+              )}
+            </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {/* Honeypot field */}
               <div className="hidden" aria-hidden="true">
                 <label htmlFor="website_url">Website URL (leave blank)</label>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, logger } from "@afreqa/core";
+import { db, isEmailConfigured, logger } from "@afreqa/core";
 
 export async function GET() {
   const startTime = Date.now();
@@ -19,6 +19,7 @@ export async function GET() {
   const payload = {
     status: isHealthy ? "ok" : "degraded",
     db: dbStatus,
+    mail: isEmailConfigured() ? "configured" : "unconfigured",
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.floor(process.uptime()),
     responseTimeMs,

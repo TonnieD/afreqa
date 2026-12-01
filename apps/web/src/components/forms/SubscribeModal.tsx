@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { validateFormFields } from "@/lib/form-validation";
 
 interface SubscribeModalProps {
   isOpen: boolean;
@@ -36,8 +37,13 @@ export function SubscribeModal({ isOpen, onClose, defaultSource = "modal" }: Sub
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const check = validateFormFields(e.currentTarget);
+    if (!check.valid) {
+      setError(check.firstMessage || "Please check the highlighted fields.");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -110,7 +116,7 @@ export function SubscribeModal({ isOpen, onClose, defaultSource = "modal" }: Sub
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="relative z-10 space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="relative z-10 space-y-4">
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/30 text-pink-400 text-xs font-mono tracking-widest uppercase mb-2">
                 Inner Circle Access

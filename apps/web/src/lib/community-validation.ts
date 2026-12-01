@@ -13,7 +13,10 @@ export interface ValidatedCommunityEvent {
   endsAt: Date | null;
   genres: string | null;
   priceNote: string | null;
-  linkUrl: string;
+  headliner: string | null;
+  performers: string[];
+  ticketUrl: string | null;
+  infoUrl: string | null;
   status: "DRAFT" | "PUBLISHED";
 }
 
@@ -32,7 +35,6 @@ export function validateCommunityEventPayload(
   }
 
   const organiser = cleanText(body.organiser, 80);
-  if (!organiser) return { ok: false, error: "Organiser is required (max 80 chars)." };
   if (typeof body.organiser === "string" && stripControlChars(body.organiser).trim().length > 80) {
     return { ok: false, error: "Organiser must be 80 characters or fewer." };
   }
@@ -41,7 +43,6 @@ export function validateCommunityEventPayload(
   if (!venueName) return { ok: false, error: "Venue name is required." };
 
   const area = cleanText(body.area, 80);
-  if (!area) return { ok: false, error: "Area is required (e.g. Westlands, Kilimani)." };
 
   const startsAtRaw = typeof body.startsAt === "string" ? body.startsAt.trim() : "";
   if (!startsAtRaw) return { ok: false, error: "Start date/time is required." };
@@ -65,9 +66,37 @@ export function validateCommunityEventPayload(
   const genres = cleanText(body.genres, 120) || null;
   const priceNote = cleanText(body.priceNote, 80) || null;
 
-  const urlCheck = validateSafeHttpsUrl(typeof body.linkUrl === "string" ? body.linkUrl : "");
-  if (!urlCheck.ok) {
-    return { ok: false, error: urlCheck.error };
+  const headliner = cleanText(body.headliner, 60) || null;
+  if (typeof body.headliner === "string" && stripControlChars(body.headliner).trim().length > 60) {
+    return { ok: false, error: "Headliner must be 60 characters or fewer." };
+  }
+
+  let performers: string[] = [];
+  if (Array.isArray(body.performers)) {
+    performers = body.performers
+      .map((p) => cleanText(p, 60))
+      .filter(Boolean)
+      .slice(0, 6);
+  } else if (typeof body.performers === "string") {
+    performers = body.performers
+      .split(",")
+      .map((p) => cleanText(p, 60))
+      .filter(Boolean)
+      .slice(0, 6);
+  }
+
+  let ticketUrl: string | null = null;
+  if (typeof body.ticketUrl === "string" && body.ticketUrl.trim()) {
+    const check = validateSafeHttpsUrl(body.ticketUrl);
+    if (!check.ok) return { ok: false, error: `Ticket URL: ${check.error}` };
+    ticketUrl = check.url;
+  }
+
+  let infoUrl: string | null = null;
+  if (typeof body.infoUrl === "string" && body.infoUrl.trim()) {
+    const check = validateSafeHttpsUrl(body.infoUrl);
+    if (!check.ok) return { ok: false, error: `Info URL: ${check.error}` };
+    infoUrl = check.url;
   }
 
   const rawStatus = typeof body.status === "string" ? body.status.trim().toUpperCase() : "DRAFT";
@@ -86,7 +115,10 @@ export function validateCommunityEventPayload(
       endsAt,
       genres,
       priceNote,
-      linkUrl: urlCheck.url,
+      headliner,
+      performers,
+      ticketUrl,
+      infoUrl,
       status: rawStatus,
     },
   };

@@ -36,11 +36,11 @@ async function runWorker() {
                 verifyUrl,
                 tokenExpiresHours,
             });
-            await (0, core_1.sendEmail)({
+            await (0, core_1.sendBudgetedEmail)({
                 to: email,
                 subject: "Confirm your Afreqa Frequency [Verification Required]",
                 html,
-            });
+            }, "verification");
             core_1.logger.info(`Successfully sent verification email to ${email}`);
         }
     });
@@ -54,57 +54,31 @@ async function runWorker() {
                 whatsappCommunityUrl,
                 vcardUrl,
             });
-            await (0, core_1.sendEmail)({
+            await (0, core_1.sendBudgetedEmail)({
                 to: email,
                 subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
                 html,
-            });
+            }, "welcome");
             core_1.logger.info(`Successfully sent welcome email to ${email}`);
         }
     });
-    // 3. Campaign Email Worker
+    // 3. Campaign Email Worker (uses shared idempotent processor)
     await boss.work(core_1.QUEUE_NAMES.EMAIL_CAMPAIGN, async (jobs) => {
         for (const job of jobs) {
-            const { campaignId, subscriberId, email, subject, html } = job.data;
-            core_1.logger.info(`Processing campaign email for ${email} (campaign: ${campaignId})`);
-            try {
-                await (0, core_1.sendEmail)({
-                    to: email,
-                    subject,
-                    html,
-                });
-                // Update campaign recipient status
-                await core_1.db.campaignRecipient.updateMany({
-                    where: { campaignId, subscriberId },
-                    data: { status: "SENT", sentAt: new Date() },
-                });
-                await core_1.db.campaign.update({
-                    where: { id: campaignId },
-                    data: { sentCount: { increment: 1 } },
-                });
-            }
-            catch (err) {
-                const errorMessage = err instanceof Error ? err.message : String(err);
-                await core_1.db.campaignRecipient.updateMany({
-                    where: { campaignId, subscriberId },
-                    data: { status: "FAILED", error: errorMessage },
-                });
-                await core_1.db.campaign.update({
-                    where: { id: campaignId },
-                    data: { failedCount: { increment: 1 } },
-                });
-                throw err; // Allow pg-boss to retry if applicable
+            const res = await (0, core_1.processCampaignJob)(job.data);
+            if (res.outcome === "budget_exceeded" || res.outcome === "unconfigured") {
+                throw new Error(res.outcome);
             }
         }
     });
     // 4. Fallback Admin Contact Notification Worker
     await boss.work(core_1.QUEUE_NAMES.EMAIL_CONTACT_ADMIN, async (jobs) => {
         for (const job of jobs) {
-            await (0, core_1.sendEmail)({
+            await (0, core_1.sendBudgetedEmail)({
                 to: job.data.to,
                 subject: job.data.subject,
                 html: job.data.html,
-            });
+            }, "admin_notify");
         }
     });
     // 5. Scheduled Cleanup Worker (expired rate limit entries & unverified subscribers after 30 days)

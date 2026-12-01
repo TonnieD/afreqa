@@ -5,10 +5,20 @@ import { SettingsForm } from "@/components/admin/SettingsForm";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const user = await requireRole(["SUPER_ADMIN", "ADMIN"]);
 
   const rows = await db.siteSetting.findMany({
-    where: { key: { in: ["chronicles.maxPast", "community.enabled"] } },
+    where: {
+      key: {
+        in: [
+          "chronicles.maxPast",
+          "community.enabled",
+          "community.excludeAfreqaNights",
+          "email.welcomeEnabled",
+          "contact.adminNotifyMode",
+        ],
+      },
+    },
   });
   const map = new Map(rows.map((r) => [r.key, r.value]));
 
@@ -19,13 +29,19 @@ export default async function AdminSettingsPage() {
           Site Settings
         </h1>
         <p className="text-xs text-afreqa-silver-mid mt-1 font-mono">
-          Configure Past Chronicles cap and community weekend listings
+          Configure Past Chronicles cap, community listings, and email delivery behaviour
         </p>
       </div>
 
       <SettingsForm
+        adminEmail={user.email}
         initialMaxPast={parseMaxPastChronicles(map.get("chronicles.maxPast"))}
         initialCommunityEnabled={map.get("community.enabled") !== "false"}
+        initialExcludeAfreqaNights={map.get("community.excludeAfreqaNights") !== "false"}
+        initialWelcomeEnabled={map.get("email.welcomeEnabled") !== "false"}
+        initialAdminNotifyMode={
+          map.get("contact.adminNotifyMode") === "daily-digest" ? "daily-digest" : "immediate"
+        }
       />
     </div>
   );

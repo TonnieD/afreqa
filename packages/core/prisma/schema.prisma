@@ -305,6 +305,7 @@ model Campaign {
   totalRecipients  Int                 @default(0)
   sentCount        Int                 @default(0)
   failedCount      Int                 @default(0)
+  skippedCount     Int                 @default(0)
   createdById      String?
   recipients       CampaignRecipient[]
   createdAt        DateTime            @default(now())
@@ -315,7 +316,9 @@ model Campaign {
 
 enum RecipientStatus {
   QUEUED
+  SENDING
   SENT
+  SKIPPED
   FAILED
   OPENED
   CLICKED
@@ -329,6 +332,7 @@ model CampaignRecipient {
   subscriber   Subscriber      @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
   status       RecipientStatus @default(QUEUED)
   error        String?
+  claimedAt    DateTime?
   sentAt       DateTime?
   createdAt    DateTime        @default(now())
 
@@ -663,7 +667,7 @@ model RateLimitEntry {
 }
 
 // ----------------------------------------------------
-// 10. COMMUNITY EDM LISTINGS ("EDM EVENTS THIS WEEKEND")
+// 10. COMMUNITY EDM LISTINGS ("EDM EVENTS THIS WEEK")
 // ----------------------------------------------------
 
 model CommunityEvent {
@@ -676,7 +680,10 @@ model CommunityEvent {
   endsAt      DateTime?
   genres      String?
   priceNote   String?
-  linkUrl     String
+  headliner   String?     @db.VarChar(60)
+  performers  String[]    @default([])
+  ticketUrl   String?
+  infoUrl     String?
   status      EventStatus @default(DRAFT)
   createdById String?
   createdAt   DateTime    @default(now())
@@ -684,5 +691,15 @@ model CommunityEvent {
 
   @@index([status, startsAt])
   @@index([startsAt])
+}
+
+// ----------------------------------------------------
+// 11. ROLLING 24H EMAIL BUDGET TRACKING
+// ----------------------------------------------------
+
+model EmailHourlyUsage {
+  bucketHour DateTime @id
+  sentCount  Int      @default(0)
+  updatedAt  DateTime @updatedAt
 }
 

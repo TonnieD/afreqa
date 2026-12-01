@@ -1,10 +1,8 @@
 import {
   db,
-  getNairobiWeekendWindow,
-  hasAfreqaWeekendOverlap,
   parseMaxPastChronicles,
   partitionPastChronicles,
-  selectWeekendCommunityEvents,
+  selectThisWeekCommunityEvents,
   type EventSelectionInput,
 } from "@afreqa/core";
 
@@ -35,30 +33,33 @@ export async function isPastEventHiddenByCap(
   return hiddenPast.some((e) => e.id === eventId);
 }
 
-export async function getPublicWeekendCommunityListings(
+export async function getPublicThisWeekCommunityListings(
   publishedEvents: EventSelectionInput[],
   now: Date = new Date(),
+  limit?: number,
 ) {
   try {
-    const enabledSetting = await db.siteSetting.findUnique({
-      where: { key: "community.enabled" },
-      select: { value: true },
+    const settings = await db.siteSetting.findMany({
+      where: { key: { in: ["community.enabled", "community.excludeAfreqaNights"] } },
+      select: { key: true, value: true },
     });
-    if (enabledSetting?.value === "false") {
+    const map = new Map(settings.map((s) => [s.key, s.value]));
+    if (map.get("community.enabled") === "false") {
       return [];
     }
-
-    const window = getNairobiWeekendWindow(now);
-    if (hasAfreqaWeekendOverlap(publishedEvents, window)) {
-      return [];
-    }
+    const excludeAfreqaNights = map.get("community.excludeAfreqaNights") !== "false";
 
     const listings = await db.communityEvent.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { startsAt: "asc" },
     });
 
-    return selectWeekendCommunityEvents(listings, now, 8);
+    return selectThisWeekCommunityEvents(listings, {
+      now,
+      limit,
+      excludeAfreqaNights,
+      publishedAfreqaEvents: publishedEvents,
+    });
   } catch {
     return [];
   }

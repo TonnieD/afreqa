@@ -4,6 +4,13 @@
   "installCommand": "pnpm install --frozen-lockfile --config.node-linker=hoisted",
   "buildCommand": "pnpm vercel-build",
   "outputDirectory": "apps/web/.next",
+  "schedules": {
+    "queue-drain": {
+      "path": "/api/internal/cron",
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
+    }
+  },
   "crons": [
     {
       "path": "/api/internal/cron",

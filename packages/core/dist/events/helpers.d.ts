@@ -97,17 +97,23 @@ export declare function validateSafeHttpsUrl(rawUrl: string): {
     error: string;
 };
 /**
- * Returns the Friday 12:00 to Sunday 23:59:59.999 Africa/Nairobi weekend window.
- * Mon–Thu returns the upcoming weekend; Fri–Sun returns the current weekend.
+ * Returns the 7-day "This Week" window [now, now + 7 days] in Africa/Nairobi.
  */
-export declare function getNairobiWeekendWindow(now?: Date): {
+export declare function getNairobiThisWeekWindow(now?: Date): {
     start: Date;
     end: Date;
 };
+/**
+ * Returns the Africa/Nairobi club-night key ("YYYY-MM-DD").
+ * Hours before 06:00 EAT are attributed to the previous evening's night.
+ */
+export declare function getNairobiNightKey(date: Date | string): string;
 export declare function getCommunityEventEndTime(item: CommunityEventTimingInput): Date;
-export declare function hasAfreqaWeekendOverlap(events: EventSelectionInput[], window: {
-    start: Date;
-    end: Date;
-}): boolean;
-export declare function selectWeekendCommunityEvents<T extends CommunityEventSelectionInput>(listings: T[], now?: Date, limit?: number): T[];
+export declare function getAfreqaNightKeys(events: EventSelectionInput[]): Set<string>;
+export declare function selectThisWeekCommunityEvents<T extends CommunityEventSelectionInput>(listings: T[], options?: {
+    now?: Date;
+    limit?: number;
+    excludeAfreqaNights?: boolean;
+    publishedAfreqaEvents?: EventSelectionInput[];
+}): T[];
 //# sourceMappingURL=helpers.d.ts.map

@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { db, enqueueWelcomeEmail, logger, renderWelcomeEmail, sendEmail } from "@afreqa/core";
+import {
+  db,
+  enqueueWelcomeEmail,
+  logger,
+  renderWelcomeEmail,
+  sendBudgetedEmail,
+} from "@afreqa/core";
 import { runAfterResponse } from "@/lib/host-adapter";
 
 export const metadata = {
@@ -94,36 +100,39 @@ export default async function VerifyEmailPage({ searchParams }: VerifyPageProps)
     const vcardUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://afreqa.com"}/api/whatsapp/vcard`;
     const whatsappCommunityUrl = "https://chat.whatsapp.com/sample-afreqa-community";
 
-    // Send welcome email directly via after() with pg-boss queue fallback
-    runAfterResponse("subscriber-welcome-email", async () => {
-      try {
+    const welcomeSetting = await db.siteSetting
+      .findUnique({ where: { key: "email.welcomeEnabled" } })
+      .catch(() => null);
+
+    if (welcomeSetting?.value !== "false") {
+      // Send welcome email directly via after() with pg-boss queue fallback
+      runAfterResponse("subscriber-welcome-email", async () => {
         const html = renderWelcomeEmail({
           recipientName: subscriber.firstName,
           whatsappCommunityUrl,
           vcardUrl,
         });
-        await sendEmail({
-          to: subscriber.email,
-          subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
-          html,
-        });
-      } catch (sendErr) {
-        logger.warn("Direct welcome email failed; falling back to pg-boss queue", {
-          error: String(sendErr),
-        });
-        try {
+        const res = await sendBudgetedEmail(
+          {
+            to: subscriber.email,
+            subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
+            html,
+          },
+          "welcome",
+        );
+        if (res.status === "budget_exceeded" || res.status === "failed") {
           await enqueueWelcomeEmail({
             subscriberId: subscriber.id,
             email: subscriber.email,
             firstName: subscriber.firstName,
             vcardUrl,
             whatsappCommunityUrl,
+          }).catch((queueErr) => {
+            logger.error("Failed to enqueue welcome email upon verification", queueErr);
           });
-        } catch (queueErr) {
-          logger.error("Failed to enqueue welcome email upon verification", queueErr);
         }
-      }
-    });
+      });
+    }
   }
 
   return (

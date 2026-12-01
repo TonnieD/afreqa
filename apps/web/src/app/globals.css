@@ -102,8 +102,40 @@ body {
   background: #ec4899;
 }
 
+/* Neon Club-Signage "This Week" Quick Link */
+@keyframes neon-warmup {
+  0% { opacity: 0.45; box-shadow: 0 0 4px rgba(236, 72, 153, 0.2); }
+  25% { opacity: 1; box-shadow: 0 0 12px rgba(236, 72, 153, 0.45); }
+  45% { opacity: 0.65; box-shadow: 0 0 5px rgba(236, 72, 153, 0.25); }
+  75% { opacity: 1; box-shadow: 0 0 14px rgba(236, 72, 153, 0.5); }
+  100% { opacity: 1; box-shadow: 0 0 12px rgba(236, 72, 153, 0.4); }
+}
+
+@keyframes neon-idle-flicker {
+  0%, 97%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(236, 72, 153, 0.4); }
+  98% { opacity: 0.78; box-shadow: 0 0 6px rgba(236, 72, 153, 0.25); }
+  99% { opacity: 1; box-shadow: 0 0 14px rgba(236, 72, 153, 0.5); }
+}
+
+.neon-this-week {
+  background-color: #07040d;
+  color: #ffffff;
+  border: 1px solid #ec4899;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+  animation:
+    neon-warmup 2s ease-out 1,
+    neon-idle-flicker 36s linear 2s infinite;
+}
+
+.neon-this-week:hover {
+  box-shadow: 0 0 18px rgba(236, 72, 153, 0.65);
+}
+
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
+  .neon-this-week {
+    animation: none !important;
+  }
   *,
   ::before,
   ::after {

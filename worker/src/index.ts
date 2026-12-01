@@ -6,7 +6,8 @@ import {
   WelcomeEmailPayload,
   CampaignEmailPayload,
   AdminContactEmailPayload,
-  sendEmail,
+  sendBudgetedEmail,
+  processCampaignJob,
   renderVerificationEmail,
   renderWelcomeEmail,
   cleanAbandonedTusUploads,
@@ -50,11 +51,14 @@ async function runWorker() {
         tokenExpiresHours,
       });
 
-      await sendEmail({
-        to: email,
-        subject: "Confirm your Afreqa Frequency [Verification Required]",
-        html,
-      });
+      await sendBudgetedEmail(
+        {
+          to: email,
+          subject: "Confirm your Afreqa Frequency [Verification Required]",
+          html,
+        },
+        "verification",
+      );
 
       logger.info(`Successfully sent verification email to ${email}`);
     }
@@ -72,51 +76,25 @@ async function runWorker() {
         vcardUrl,
       });
 
-      await sendEmail({
-        to: email,
-        subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
-        html,
-      });
+      await sendBudgetedEmail(
+        {
+          to: email,
+          subject: "Welcome to Afreqa Nairobi — Your Frequency is Verified",
+          html,
+        },
+        "welcome",
+      );
 
       logger.info(`Successfully sent welcome email to ${email}`);
     }
   });
 
-  // 3. Campaign Email Worker
+  // 3. Campaign Email Worker (uses shared idempotent processor)
   await boss.work<CampaignEmailPayload>(QUEUE_NAMES.EMAIL_CAMPAIGN, async (jobs) => {
     for (const job of jobs) {
-      const { campaignId, subscriberId, email, subject, html } = job.data;
-      logger.info(`Processing campaign email for ${email} (campaign: ${campaignId})`);
-
-      try {
-        await sendEmail({
-          to: email,
-          subject,
-          html,
-        });
-
-        // Update campaign recipient status
-        await db.campaignRecipient.updateMany({
-          where: { campaignId, subscriberId },
-          data: { status: "SENT", sentAt: new Date() },
-        });
-
-        await db.campaign.update({
-          where: { id: campaignId },
-          data: { sentCount: { increment: 1 } },
-        });
-      } catch (err: unknown) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        await db.campaignRecipient.updateMany({
-          where: { campaignId, subscriberId },
-          data: { status: "FAILED", error: errorMessage },
-        });
-
-        await db.campaign.update({
-          where: { id: campaignId },
-          data: { failedCount: { increment: 1 } },
-        });
-        throw err; // Allow pg-boss to retry if applicable
+      const res = await processCampaignJob(job.data);
+      if (res.outcome === "budget_exceeded" || res.outcome === "unconfigured") {
+        throw new Error(res.outcome);
       }
     }
   });
@@ -124,11 +102,14 @@ async function runWorker() {
   // 4. Fallback Admin Contact Notification Worker
   await boss.work<AdminContactEmailPayload>(QUEUE_NAMES.EMAIL_CONTACT_ADMIN, async (jobs) => {
     for (const job of jobs) {
-      await sendEmail({
-        to: job.data.to,
-        subject: job.data.subject,
-        html: job.data.html,
-      });
+      await sendBudgetedEmail(
+        {
+          to: job.data.to,
+          subject: job.data.subject,
+          html: job.data.html,
+        },
+        "admin_notify",
+      );
     }
   });
 

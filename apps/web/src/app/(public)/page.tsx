@@ -26,9 +26,9 @@ import { CountdownTimer } from "@/components/festival/CountdownTimer";
 import { TicketPhaseStrip } from "@/components/festival/TicketPhaseStrip";
 import { SubscribeSection } from "@/components/festival/SubscribeSection";
 import { SpotifySection } from "@/components/festival/SpotifySection";
-import { CommunityWeekendSection } from "@/components/festival/CommunityWeekendSection";
+import { CommunityWeekSection } from "@/components/festival/CommunityWeekSection";
 import { parseEventMetadata } from "@/lib/event-metadata";
-import { getPublicWeekendCommunityListings } from "@/lib/public-events";
+import { getPublicThisWeekCommunityListings } from "@/lib/public-events";
 
 export const revalidate = 300;
 
@@ -54,7 +54,7 @@ export default async function HomePage() {
   }
 
   const heroEvent = selectHeroEvent(publishedEvents, now);
-  const weekendListings = await getPublicWeekendCommunityListings(publishedEvents, now);
+  const weekListings = await getPublicThisWeekCommunityListings(publishedEvents, now, 8);
 
   const cta = getTicketCta(heroEvent, now);
   const timing = heroEvent ? getEventTimingState(heroEvent, now) : null;
@@ -184,7 +184,7 @@ export default async function HomePage() {
           </h1>
 
           <p className="mt-6 text-base sm:text-lg md:text-xl text-zinc-300 max-w-2xl mx-auto leading-relaxed font-light drop-shadow">
-            Nairobi&apos;s dedicated Tomorrowland experience. Anthemic Progressive EDM, Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep engineered for pure rave catharsis.
+            Kenya&apos;s Hub for Electronic Dance Music. Anthemic Progressive EDM, Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep.
           </p>
 
           {heroEvent ? (
@@ -275,30 +275,48 @@ export default async function HomePage() {
           <div className="rounded-3xl glass-panel p-6 sm:p-10 lg:p-12 relative overflow-hidden border border-white/10 shadow-2xl">
             <div className="absolute top-0 right-0 w-80 h-80 bg-purple-900/15 rounded-full blur-[120px] pointer-events-none" />
 
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-white/10">
-              <div>
-                <div className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-widest text-pink-400 uppercase mb-2">
-                  <Radio className="w-4 h-4 animate-pulse" />
-                  <span>{timing === "LIVE" ? "Live Now" : "Next Official Edition"}</span>
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-8 pb-10 border-b border-white/10">
+              {posterImageSrc && (
+                <div className="w-full max-w-[260px] mx-auto lg:mx-0 shrink-0 rounded-2xl bg-black/60 border border-white/10 p-2.5 shadow-xl">
+                  <div className="relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-black">
+                    <Image
+                      src={posterImageSrc}
+                      alt={`${heroEvent.title} Official Event Poster`}
+                      fill
+                      priority
+                      unoptimized
+                      sizes="(max-width: 1024px) 260px, 260px"
+                      className="object-contain"
+                    />
+                  </div>
                 </div>
-                <h2 className="font-display font-black text-3xl sm:text-5xl text-chrome">
-                  {heroEvent.title}
-                </h2>
-                {meta?.cleanDescription && (
-                  <p className="mt-2 text-zinc-400 max-w-xl text-sm sm:text-base leading-relaxed">
-                    {meta.cleanDescription}
-                  </p>
-                )}
-              </div>
+              )}
 
-              <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-zinc-300">
-                <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/10">
-                  <Calendar className="w-4 h-4 text-pink-400" />
-                  <span>{formatNairobiDate(heroEvent.date)}</span>
+              <div className="flex-1 space-y-4">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-widest text-pink-400 uppercase mb-2">
+                    <Radio className="w-4 h-4 animate-pulse" />
+                    <span>{timing === "LIVE" ? "Live Now" : "Next Official Edition"}</span>
+                  </div>
+                  <h2 className="font-display font-black text-3xl sm:text-5xl text-chrome">
+                    {heroEvent.title}
+                  </h2>
+                  {meta?.cleanDescription && (
+                    <p className="mt-2 text-zinc-400 max-w-xl text-sm sm:text-base leading-relaxed">
+                      {meta.cleanDescription}
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/10">
-                  <MapPin className="w-4 h-4 text-zinc-400" />
-                  <span>{heroEvent.venueName}</span>
+
+                <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-zinc-300">
+                  <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/10">
+                    <Calendar className="w-4 h-4 text-pink-400" />
+                    <span>{formatNairobiDate(heroEvent.date)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-black/60 border border-white/10">
+                    <MapPin className="w-4 h-4 text-zinc-400" />
+                    <span>{heroEvent.venueName}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -438,10 +456,10 @@ export default async function HomePage() {
       <section id="experience" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="font-mono text-xs font-bold tracking-widest text-pink-400 uppercase">
-            A Tomorrowland XP in Nairobi
+            The Afreqa Experience
           </span>
           <h2 className="font-display font-black text-3xl sm:text-5xl text-chrome mt-2">
-            Tomorrowland Scale. Uncompromising Sound.
+            Monumental Scale. Uncompromising Sound.
           </h2>
           <p className="mt-4 text-zinc-400 text-sm sm:text-base leading-relaxed">
             Every AFREQA edition is engineered as a high-octane sensory ritual, pairing monumental stage production with peak-velocity electronic dance music.
@@ -457,7 +475,7 @@ export default async function HomePage() {
               Monumental Stage Craft
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Custom-engineered light installations, synchronized stage visuals, laser matrices, and atmospheric haze designed to transport ravers into an unearthly Tomorrowland fantasy.
+              Custom-engineered light installations, synchronized stage visuals, laser matrices, and atmospheric haze designed to transport ravers into an immersive festival world.
             </p>
           </div>
 
@@ -466,10 +484,10 @@ export default async function HomePage() {
               <Music className="w-6 h-6" />
             </div>
             <h3 className="font-display font-bold text-lg text-white mb-2">
-              Progressive EDM &amp; Tomorrowland Anthems
+              Progressive EDM &amp; Festival Anthems
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              No watered-down pop. Euphoric Tomorrowland Progressive EDM anthems, Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep uniting thousands of ravers.
+              No watered-down pop. Euphoric Progressive EDM anthems, Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep uniting thousands of ravers.
             </p>
           </div>
 
@@ -478,10 +496,10 @@ export default async function HomePage() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <h3 className="font-display font-bold text-lg text-white mb-2">
-              Creative Costume Culture
+              Community &amp; Connection
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              A judgment-free dancefloor celebrating creative Halloween outfits, festival chic, and futuristic rave gear—where thousands unite under pure PLUR.
+              A dedicated Nairobi rave community uniting electronic music fans, local selectors, and creatives on a welcoming dancefloor.
             </p>
           </div>
 
@@ -490,10 +508,10 @@ export default async function HomePage() {
               <Radio className="w-6 h-6" />
             </div>
             <h3 className="font-display font-bold text-lg text-white mb-2">
-              All-Night B2B Marathons
+              Kenya&apos;s Electronic Music Hub
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Seamless back-to-back power sets featuring Nairobi&apos;s finest electronic selectors in an all-night sonic odyssey.
+              From flagship festival productions to curated soundscapes, visual archives, and community listings across Nairobi.
             </p>
           </div>
         </div>
@@ -534,7 +552,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <CommunityWeekendSection listings={weekendListings} />
+      <CommunityWeekSection listings={weekListings} />
 
       {/* 7. QUICK FAQ TEASER */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">

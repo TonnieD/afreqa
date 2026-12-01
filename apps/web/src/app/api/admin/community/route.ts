@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
 
     revalidatePath("/");
     revalidatePath("/events");
+    revalidatePath("/this-week");
 
     return NextResponse.json(created, { status: 201 });
   } catch (err) {
@@ -108,6 +109,7 @@ export async function DELETE(req: NextRequest) {
 
     revalidatePath("/");
     revalidatePath("/events");
+    revalidatePath("/this-week");
 
     return NextResponse.json({ deletedCount: result.count });
   } catch (err) {

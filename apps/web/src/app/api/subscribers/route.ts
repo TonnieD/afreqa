@@ -6,12 +6,13 @@ import {
   normalizeAndValidatePhone,
   subscribeFormSchema,
   enqueueVerificationEmail,
-  sendEmail,
+  isEmailAllowed,
+  isEmailConfigured,
+  sendBudgetedEmail,
   renderVerificationEmail,
   logger,
 } from "@afreqa/core";
 import { assertSameOrigin } from "@/lib/csrf";
-import { runAfterResponse } from "@/lib/host-adapter";
 
 export async function POST(req: NextRequest) {
   const originError = assertSameOrigin(req);
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 8. Enqueue background verification email
+    // 8. Honest verification email delivery
     const origin =
       req.headers.get("x-forwarded-host")
         ? `${req.headers.get("x-forwarded-proto") || "http"}://${req.headers.get("x-forwarded-host")}`
@@ -144,39 +145,72 @@ export async function POST(req: NextRequest) {
 
     const verifyUrl = `${origin}/verify-email?token=${verificationToken}`;
 
-    runAfterResponse("subscriber-verification-email", async () => {
-      try {
-        const html = renderVerificationEmail({
-          recipientName: subscriber.firstName,
-          verifyUrl,
-          tokenExpiresHours: 24,
-        });
-        await sendEmail({
-          to: subscriber.email,
-          subject: "Confirm your Afreqa Frequency [Verification Required]",
-          html,
-        });
-      } catch (sendErr) {
-        logger.warn("Direct verification email failed; falling back to pg-boss queue", {
-          error: String(sendErr),
-        });
-        try {
-          await enqueueVerificationEmail({
-            subscriberId: subscriber.id,
-            email: subscriber.email,
-            firstName: subscriber.firstName,
-            verifyUrl,
-            tokenExpiresHours: 24,
-          });
-        } catch (queueErr) {
-          logger.error("Failed to enqueue verification email via pg-boss", queueErr);
-        }
-      }
+    if (!isEmailAllowed(subscriber.email)) {
+      logger.info("Verification email not sent: reason=allowlist_blocked", {
+        reason: "allowlist_blocked",
+      });
+      return NextResponse.json({
+        success: true,
+        deliveryStatus: "blocked_allowlist",
+        message:
+          "Your email is saved (unverified), but the confirmation email was not sent because the demo allow-list blocks this address.",
+      });
+    }
+
+    if (!isEmailConfigured()) {
+      logger.warn("Verification email not sent: reason=mail_unconfigured", {
+        reason: "mail_unconfigured",
+      });
+      return NextResponse.json({
+        success: true,
+        deliveryStatus: "unconfigured",
+        message:
+          "Your email is saved (unverified), but mail is not configured yet so no confirmation email could be sent.",
+      });
+    }
+
+    const html = renderVerificationEmail({
+      recipientName: subscriber.firstName,
+      verifyUrl,
+      tokenExpiresHours: 24,
+    });
+
+    const sendRes = await sendBudgetedEmail(
+      {
+        to: subscriber.email,
+        subject: "Confirm your Afreqa Frequency [Verification Required]",
+        html,
+      },
+      "verification",
+    );
+
+    if (sendRes.status === "sent") {
+      return NextResponse.json({
+        success: true,
+        deliveryStatus: "sent",
+        message:
+          "Confirmation email sent! Please check your inbox to confirm your subscription and activate your frequency access.",
+      });
+    }
+
+    // Queue for retry on budget_exceeded or transient SMTP failure
+    await enqueueVerificationEmail({
+      subscriberId: subscriber.id,
+      email: subscriber.email,
+      firstName: subscriber.firstName,
+      verifyUrl,
+      tokenExpiresHours: 24,
+    }).catch(() => {
+      logger.error("Failed to enqueue verification email: reason=queue_error", {
+        reason: "queue_error",
+      });
     });
 
     return NextResponse.json({
       success: true,
-      message: "Please check your email to confirm your subscription and activate your frequency access.",
+      deliveryStatus: "queued",
+      message:
+        "Your subscription is saved and your confirmation email is queued — we will retry delivery automatically.",
     });
   } catch (error) {
     logger.error("Error in subscribers API", error);

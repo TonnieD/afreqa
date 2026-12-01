@@ -117,6 +117,12 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
    pnpm --filter @afreqa/core neon:verify
    ```
 
+### Part A.2 — Scheduled Queue Drain (Vercel Schedules + GitHub Actions Fallback)
+- **Primary (Vercel Schedules Beta in `vercel.json`)**: Calls `GET /api/internal/cron` every 15 minutes (`*/15 * * * *`) with `Authorization: Bearer <CRON_SECRET>`. Test `vercel.json` on a Vercel **Preview** branch first before merging to `main`.
+- **Fallback (`.github/workflows/cron-drain.yml`)**: Hourly schedule (`0 * * * *`, ~720 min/month on private repos, disabled by default). To enable:
+  1. In GitHub **Settings -> Secrets and variables -> Actions**, add repository secrets `AFREQA_APP_URL` (e.g. `https://<project>.vercel.app`) and `CRON_SECRET`.
+  2. Add repository variable `ENABLE_CRON_FALLBACK` = `true` (or trigger via `workflow_dispatch`).
+
 ### Part B — Vercel Hobby Project & Blob Store
 1. **Import Private Repo**: In [vercel.com/new](https://vercel.com/new), import `TonnieD/afreqa` (private GitHub repo).
 2. **Configure Build & Root**:

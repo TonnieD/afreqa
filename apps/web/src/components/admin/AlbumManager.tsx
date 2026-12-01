@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { extractGoogleDriveFolderId } from "@afreqa/core/events";
 import { Plus, Edit2, Trash2, FolderHeart, X, ExternalLink } from "lucide-react";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 
 export interface AlbumRow {
   id: string;
@@ -45,6 +46,7 @@ export function AlbumManager({ initialAlbums, events }: AlbumManagerProps) {
   const [form, setForm] = useState(EMPTY_ALBUM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AlbumRow | null>(null);
 
   const driveId = form.photosUrl.trim() ? extractGoogleDriveFolderId(form.photosUrl) : null;
   const hasInvalidDriveLink = Boolean(form.photosUrl.trim()) && !driveId;
@@ -112,13 +114,12 @@ export function AlbumManager({ initialAlbums, events }: AlbumManagerProps) {
     }
   };
 
-  const handleDelete = async (alb: AlbumRow) => {
-    if (!globalThis.confirm(`Delete album "${alb.title}"? Uploaded photos inside will also be unlinked/removed.`)) {
-      return;
-    }
-    const res = await fetch(`/api/admin/gallery/albums/${alb.id}`, { method: "DELETE" });
+  const executeDelete = async () => {
+    if (!deleteTarget) return;
+    const res = await fetch(`/api/admin/gallery/albums/${deleteTarget.id}`, { method: "DELETE" });
     if (res.ok) {
-      setAlbums((prev) => prev.filter((a) => a.id !== alb.id));
+      setAlbums((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+      setDeleteTarget(null);
       router.refresh();
     }
   };
@@ -146,7 +147,7 @@ export function AlbumManager({ initialAlbums, events }: AlbumManagerProps) {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSave} className="p-5 rounded-xl bg-black/40 border border-white/10 space-y-4">
+        <form noValidate onSubmit={handleSave} className="p-5 rounded-xl bg-black/40 border border-white/10 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-white">
               {editingId ? "Edit Album" : "Create Album"}
@@ -316,7 +317,7 @@ export function AlbumManager({ initialAlbums, events }: AlbumManagerProps) {
               </button>
               <button
                 type="button"
-                onClick={() => handleDelete(alb)}
+                onClick={() => setDeleteTarget(alb)}
                 className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400"
                 title="Delete album"
               >
@@ -326,6 +327,16 @@ export function AlbumManager({ initialAlbums, events }: AlbumManagerProps) {
           </div>
         ))}
       </div>
+
+      <AdminConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Album"
+        description={`Delete album "${deleteTarget?.title || ""}"? Uploaded photos inside will also be unlinked/removed.`}
+        confirmText="Delete Album"
+        variant="danger"
+        onConfirm={executeDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

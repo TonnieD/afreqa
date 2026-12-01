@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { formatEatDateTime, formatEatTime } from "@/lib/date";
-import { db, getAdminDisplayName, isAdminNameUnset } from "@afreqa/core";
+import { db, getAdminDisplayName, getEmailBudgetStatus, isAdminNameUnset } from "@afreqa/core";
 import {
   Users,
   MessageCircle,
@@ -37,9 +37,17 @@ export default async function AdminDashboardPage() {
     userEmail: string | null;
     createdAt: Date;
   }> = [];
+  let emailBudget = {
+    used24h: 0,
+    dailyLimit: 300,
+    transactionalReserve: 100,
+    transactionalRemaining: 300,
+    campaignRemaining: 200,
+    warning80: false,
+  };
 
   try {
-    const [subCount, activeCount, waCount, clickCount, eventCount, clicks, audits] =
+    const [subCount, activeCount, waCount, clickCount, eventCount, clicks, audits, budget] =
       await Promise.all([
         db.subscriber.count(),
         db.subscriber.count({ where: { emailStatus: "ACTIVE" } }),
@@ -62,6 +70,7 @@ export default async function AdminDashboardPage() {
             createdAt: true,
           },
         }),
+        getEmailBudgetStatus(),
       ]);
 
     totalSubscribers = subCount;
@@ -71,6 +80,7 @@ export default async function AdminDashboardPage() {
     activeEventsCount = eventCount;
     recentClicks = clicks;
     recentAuditLogs = audits;
+    emailBudget = budget;
   } catch {
     // If DB is offline during build
   }
@@ -123,6 +133,31 @@ export default async function AdminDashboardPage() {
             </Link>
           )}
         </div>
+      </div>
+
+      {/* 24h Email Budget Bar */}
+      <div
+        className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono ${
+          emailBudget.warning80
+            ? "bg-amber-500/10 border-amber-500/40 text-amber-200"
+            : "bg-afreqa-stage/60 border-afreqa-chrome-high/10 text-afreqa-silver"
+        }`}
+      >
+        <div>
+          <span className="font-bold text-white">Emails used in the last 24h:</span>{" "}
+          <span>
+            {emailBudget.used24h} / {emailBudget.dailyLimit}
+          </span>{" "}
+          <span className="text-afreqa-silver-mid">
+            (Campaign headroom: {emailBudget.campaignRemaining} • Transactional reserve:{" "}
+            {emailBudget.transactionalReserve})
+          </span>
+        </div>
+        {emailBudget.warning80 && (
+          <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold uppercase text-[10px]">
+            80%+ Daily Email Budget Used
+          </span>
+        )}
       </div>
 
       {/* KPI Cards Grid */}

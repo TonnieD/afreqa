@@ -4,6 +4,7 @@ import { db, getTicketCta, selectHeroEvent, warnIfDemoFlagsInProduction } from "
 import { Header } from "@/components/festival/Header";
 import { Footer } from "@/components/festival/Footer";
 import { LaserBeams } from "@/components/festival/LaserBeams";
+import { getPublicThisWeekCommunityListings } from "@/lib/public-events";
 
 export default async function PublicLayout({
   children,
@@ -16,7 +17,9 @@ export default async function PublicLayout({
   const allowlistActive = Boolean(process.env.EMAIL_ALLOWLIST?.trim());
 
   let ticketHref = "/#subscribe";
+  let thisWeekCount = 0;
   try {
+    const now = new Date();
     const events = await db.event.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { date: "asc" },
@@ -31,11 +34,13 @@ export default async function PublicLayout({
         ticketPhases: { select: { status: true } },
       },
     });
-    const heroEvent = selectHeroEvent(events, new Date());
-    const cta = getTicketCta(heroEvent, new Date());
+    const heroEvent = selectHeroEvent(events, now);
+    const cta = getTicketCta(heroEvent, now);
     if (cta.show) {
       ticketHref = cta.href;
     }
+    const thisWeekListings = await getPublicThisWeekCommunityListings(events, now);
+    thisWeekCount = thisWeekListings.length;
   } catch {
     // Fallback to /#subscribe if DB unavailable
   }
@@ -75,11 +80,11 @@ export default async function PublicLayout({
           )}
         </div>
       )}
-      <Header ticketHref={ticketHref} />
+      <Header ticketHref={ticketHref} thisWeekCount={thisWeekCount} />
       <main className="flex-1 relative z-10 pt-20">
         {children}
       </main>
-      <Footer ticketHref={ticketHref} />
+      <Footer ticketHref={ticketHref} thisWeekCount={thisWeekCount} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { AlertTriangle, Trash2, Send, X, ShieldAlert, CheckCircle2 } from "lucide-react";
 
 export interface ConfirmModalProps {
@@ -26,22 +26,51 @@ export function AdminConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  // ESC key listener to dismiss
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // ESC key + focus trap inside dialog
   useEffect(() => {
     if (!isOpen) return;
+    const prevActive = document.activeElement as HTMLElement | null;
+    const container = dialogRef.current;
+    const focusables = container
+      ? Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+      : [];
+    focusables[0]?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isLoading) {
         onCancel();
+        return;
+      }
+      if (e.key === "Tab" && focusables.length > 0) {
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      prevActive?.focus?.();
+    };
   }, [isOpen, isLoading, onCancel]);
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

@@ -1,0 +1,27 @@
+name: Scheduled Queue Drain (Fallback)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Hourly fallback (~720 min/month on private repo). Disabled by default until
+    # repository variable ENABLE_CRON_FALLBACK is set to 'true'.
+    - cron: "0 * * * *"
+
+jobs:
+  drain:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON_FALLBACK == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger internal cron endpoint
+        env:
+          APP_URL: ${{ secrets.AFREQA_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "AFREQA_APP_URL or CRON_SECRET secret is not set; skipping."
+            exit 1
+          fi
+          curl --fail -sS -X GET \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/internal/cron" > /dev/null
+          echo "Cron drain triggered successfully."

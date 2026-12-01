@@ -1,26 +1,61 @@
 import nodemailer from "nodemailer";
 import { logger } from "../logger.js";
 
+export type SendEmailStatus = "sent" | "skipped_allowlist" | "unconfigured";
+
 export interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
   text?: string;
   from?: string;
+  headers?: Record<string, string>;
 }
 
-// Mailpit is the default development SMTP server (host: localhost or mailpit, port: 1025)
-const smtpHost = process.env.SMTP_HOST || "localhost";
-const smtpPort = parseInt(process.env.SMTP_PORT || "1025", 10);
-const smtpUser = process.env.SMTP_USER;
-const smtpPass = process.env.SMTP_PASS;
-const defaultFrom = process.env.SMTP_FROM || process.env.EMAIL_FROM || "Afreqa Nairobi <hello@afreqa.com>";
+export interface SendEmailResult {
+  status: SendEmailStatus;
+  messageId?: string;
+  accepted?: string[];
+  skippedAllowlist?: boolean;
+  unconfigured?: boolean;
+}
+
+function getSmtpConfig() {
+  const host = (process.env.SMTP_HOST || "").trim();
+  const port = Number.parseInt(process.env.SMTP_PORT || "587", 10);
+  const user = (process.env.SMTP_USER || "").trim();
+  const pass = (process.env.SMTP_PASS || "").trim();
+  const defaultFrom =
+    (process.env.SMTP_FROM || process.env.EMAIL_FROM || "").trim() ||
+    "Afreqa Nairobi <hello@afreqa.com>";
+  return { host, port, user, pass, defaultFrom };
+}
+
+/**
+ * Returns true when SMTP transport is credibly configured for the current environment.
+ * Never exposes host/credential values.
+ */
+export function isEmailConfigured(): boolean {
+  const { host, user, pass } = getSmtpConfig();
+  if (!host) return false;
+
+  const isLocalRelay = host === "localhost" || host === "127.0.0.1" || host === "mailpit";
+  if (process.env.NODE_ENV === "production") {
+    if (isLocalRelay) return false;
+    return Boolean(user && pass);
+  }
+
+  return isLocalRelay || Boolean(user && pass);
+}
 
 /**
  * Checks whether a recipient address is permitted by the optional EMAIL_ALLOWLIST env var.
  * If EMAIL_ALLOWLIST is unset or empty, all valid recipients are allowed.
  */
-export function isEmailAllowed(to: string, allowlistEnv: string | undefined = process.env.EMAIL_ALLOWLIST): boolean {
+export function isEmailAllowed(
+  to: string,
+  allowlistEnv: string | undefined = process.env.EMAIL_ALLOWLIST,
+): boolean {
   if (!allowlistEnv || !allowlistEnv.trim()) {
     return true;
   }
@@ -34,50 +69,78 @@ export function isEmailAllowed(to: string, allowlistEnv: string | undefined = pr
   return allowed.includes(to.trim().toLowerCase());
 }
 
-export const mailTransporter = nodemailer.createTransport({
-  host: smtpHost,
-  port: smtpPort,
-  secure: smtpPort === 465,
-  auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
-  tls: {
-    rejectUnauthorized: process.env.NODE_ENV === "production",
-  },
-});
+function createTransporter() {
+  const { host, port, user, pass } = getSmtpConfig();
+  const resolvedHost = host || "localhost";
+  const resolvedPort = Number.isFinite(port) ? port : 587;
+  const isImplicitTls = resolvedPort === 465;
+  const isLocalMailpit = resolvedPort === 1025 && (resolvedHost === "localhost" || resolvedHost === "127.0.0.1" || resolvedHost === "mailpit");
 
-export async function sendEmail(options: SendEmailOptions): Promise<{ messageId?: string; accepted?: string[]; skippedAllowlist?: boolean }> {
+  return nodemailer.createTransport({
+    host: resolvedHost,
+    port: resolvedPort,
+    secure: isImplicitTls,
+    requireTLS: !isImplicitTls && !isLocalMailpit,
+    auth: user ? { user, pass } : undefined,
+    tls: {
+      rejectUnauthorized: process.env.NODE_ENV === "production",
+    },
+  });
+}
+
+export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   if (!isEmailAllowed(options.to)) {
-    logger.info("Email skipped: recipient not in EMAIL_ALLOWLIST", {
-      to: options.to,
-      subject: options.subject,
+    logger.info("Email skipped: reason=allowlist_blocked", {
+      reason: "allowlist_blocked",
     });
     return {
+      status: "skipped_allowlist",
       messageId: "skipped-allowlist",
       accepted: [],
       skippedAllowlist: true,
     };
   }
 
+  if (!isEmailConfigured()) {
+    logger.warn("Email not sent: reason=mail_unconfigured", {
+      reason: "mail_unconfigured",
+    });
+    return {
+      status: "unconfigured",
+      accepted: [],
+      unconfigured: true,
+    };
+  }
+
+  const { defaultFrom } = getSmtpConfig();
+  const transporter = createTransporter();
+
   try {
-    const info = await mailTransporter.sendMail({
+    const info = await transporter.sendMail({
       from: options.from || defaultFrom,
       to: options.to,
       subject: options.subject,
       html: options.html,
-      text: options.text || options.html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+      text:
+        options.text ||
+        options.html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+      headers: options.headers,
     });
 
     logger.info("Email dispatched successfully", {
-      to: options.to,
-      subject: options.subject,
+      reason: "sent",
       messageId: info.messageId,
     });
 
     return {
+      status: "sent",
       messageId: info.messageId,
       accepted: Array.isArray(info.accepted) ? (info.accepted as string[]) : [],
     };
-  } catch (error) {
-    logger.error("Failed to dispatch email", { to: options.to, subject: options.subject, error });
-    throw error;
+  } catch {
+    logger.error("Failed to dispatch email: reason=smtp_error", {
+      reason: "smtp_error",
+    });
+    throw new Error("smtp_error");
   }
 }

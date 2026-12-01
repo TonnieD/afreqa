@@ -10,8 +10,8 @@ import {
   partitionPastChronicles,
   resolveMediaUrl,
 } from "@afreqa/core";
-import { CommunityWeekendSection } from "@/components/festival/CommunityWeekendSection";
-import { getMaxPastChronicles, getPublicWeekendCommunityListings } from "@/lib/public-events";
+import { CommunityWeekSection } from "@/components/festival/CommunityWeekSection";
+import { getMaxPastChronicles, getPublicThisWeekCommunityListings } from "@/lib/public-events";
 
 export const revalidate = 300;
 
@@ -70,9 +70,9 @@ export default async function EventsPage() {
     .filter((e) => getEventEndTime(e).getTime() > now.getTime())
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const [maxPast, weekendListings] = await Promise.all([
+  const [maxPast, weekListings] = await Promise.all([
     getMaxPastChronicles(),
-    getPublicWeekendCommunityListings(dbEvents, now),
+    getPublicThisWeekCommunityListings(dbEvents, now),
   ]);
   const { visiblePast: pastEvents } = partitionPastChronicles(dbEvents, maxPast, now);
 
@@ -282,7 +282,7 @@ export default async function EventsPage() {
         )}
       </section>
 
-      <CommunityWeekendSection listings={weekendListings} />
+      <CommunityWeekSection listings={weekListings} />
     </div>
   );
 }

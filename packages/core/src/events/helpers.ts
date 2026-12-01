@@ -355,7 +355,7 @@ export function partitionPastChronicles<T extends EventSelectionInput>(
 }
 
 // ---------------------------------------------------------------------------
-// Community "EDM Events This Weekend" Helpers
+// Community "EDM Events This Week" Helpers
 // ---------------------------------------------------------------------------
 
 export interface CommunityEventTimingInput {
@@ -394,40 +394,28 @@ export function validateSafeHttpsUrl(
 }
 
 /**
- * Returns the Friday 12:00 to Sunday 23:59:59.999 Africa/Nairobi weekend window.
- * Mon–Thu returns the upcoming weekend; Fri–Sun returns the current weekend.
+ * Returns the 7-day "This Week" window [now, now + 7 days] in Africa/Nairobi.
  */
-export function getNairobiWeekendWindow(now: Date = new Date()): { start: Date; end: Date } {
-  const nairobi = new Date(now.getTime() + NAIROBI_OFFSET_MS);
-  const day = nairobi.getUTCDay(); // 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat
-  const daysToFriday = day === 0 ? -2 : 5 - day;
-
-  const fridayStartUtcMs =
-    Date.UTC(
-      nairobi.getUTCFullYear(),
-      nairobi.getUTCMonth(),
-      nairobi.getUTCDate() + daysToFriday,
-      12,
-      0,
-      0,
-      0,
-    ) - NAIROBI_OFFSET_MS;
-
-  const sundayEndUtcMs =
-    Date.UTC(
-      nairobi.getUTCFullYear(),
-      nairobi.getUTCMonth(),
-      nairobi.getUTCDate() + daysToFriday + 2,
-      23,
-      59,
-      59,
-      999,
-    ) - NAIROBI_OFFSET_MS;
-
+export function getNairobiThisWeekWindow(now: Date = new Date()): { start: Date; end: Date } {
   return {
-    start: new Date(fridayStartUtcMs),
-    end: new Date(sundayEndUtcMs),
+    start: new Date(now.getTime()),
+    end: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
   };
+}
+
+/**
+ * Returns the Africa/Nairobi club-night key ("YYYY-MM-DD").
+ * Hours before 06:00 EAT are attributed to the previous evening's night.
+ */
+export function getNairobiNightKey(date: Date | string): string {
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const nairobiMs = d.getTime() + NAIROBI_OFFSET_MS;
+  const shifted = new Date(nairobiMs - 6 * 60 * 60 * 1000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function getCommunityEventEndTime(item: CommunityEventTimingInput): Date {
@@ -444,40 +432,49 @@ export function getCommunityEventEndTime(item: CommunityEventTimingInput): Date 
   return new Date(start.getTime() + 8 * 60 * 60 * 1000);
 }
 
-export function hasAfreqaWeekendOverlap(
-  events: EventSelectionInput[],
-  window: { start: Date; end: Date },
-): boolean {
-  const winStartMs = window.start.getTime();
-  const winEndMs = window.end.getTime();
-
-  return events.some((e) => {
-    if (e.status !== "PUBLISHED") return false;
-    const startMs = new Date(e.date).getTime();
-    const endMs = getEventEndTime(e).getTime();
-    if (Number.isNaN(startMs) || Number.isNaN(endMs)) return false;
-    return startMs <= winEndMs && endMs >= winStartMs;
-  });
+export function getAfreqaNightKeys(events: EventSelectionInput[]): Set<string> {
+  const nights = new Set<string>();
+  for (const e of events) {
+    if (e.status !== "PUBLISHED") continue;
+    const key = getNairobiNightKey(e.date);
+    if (key) nights.add(key);
+  }
+  return nights;
 }
 
-export function selectWeekendCommunityEvents<T extends CommunityEventSelectionInput>(
+export function selectThisWeekCommunityEvents<T extends CommunityEventSelectionInput>(
   listings: T[],
-  now: Date = new Date(),
-  limit = 8,
+  options: {
+    now?: Date;
+    limit?: number;
+    excludeAfreqaNights?: boolean;
+    publishedAfreqaEvents?: EventSelectionInput[];
+  } = {},
 ): T[] {
-  const window = getNairobiWeekendWindow(now);
+  const now = options.now ?? new Date();
+  const window = getNairobiThisWeekWindow(now);
   const winStartMs = window.start.getTime();
   const winEndMs = window.end.getTime();
   const nowMs = now.getTime();
+  const excludeAfreqaNights = options.excludeAfreqaNights ?? true;
+  const afreqaNights =
+    excludeAfreqaNights && options.publishedAfreqaEvents
+      ? getAfreqaNightKeys(options.publishedAfreqaEvents)
+      : new Set<string>();
 
-  return listings
+  const filtered = listings
     .filter((item) => {
       if (item.status !== "PUBLISHED") return false;
       const startMs = new Date(item.startsAt).getTime();
       if (Number.isNaN(startMs)) return false;
       if (startMs < winStartMs || startMs > winEndMs) return false;
-      return getCommunityEventEndTime(item).getTime() > nowMs;
+      if (getCommunityEventEndTime(item).getTime() <= nowMs) return false;
+      if (excludeAfreqaNights && afreqaNights.has(getNairobiNightKey(item.startsAt))) {
+        return false;
+      }
+      return true;
     })
-    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
-    .slice(0, limit);
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+
+  return typeof options.limit === "number" ? filtered.slice(0, options.limit) : filtered;
 }

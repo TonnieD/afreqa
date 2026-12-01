@@ -7,7 +7,7 @@ import {
   contactFormSchema,
   vendorApplicationSchema,
   partnerEnquirySchema,
-  sendEmail,
+  sendBudgetedEmail,
   renderContactConfirmationEmail,
   renderAdminContactNotificationEmail,
   enqueueAdminContactNotification,
@@ -140,7 +140,13 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // 5. Admin Notification (Direct via after() first, fallback to pg-boss queue)
+    // 5. Admin Notification (respects contact.adminNotifyMode & rolling 24h budget)
+    const notifyModeSetting = await db.siteSetting
+      .findUnique({ where: { key: "contact.adminNotifyMode" } })
+      .catch(() => null);
+    const adminNotifyMode =
+      notifyModeSetting?.value === "daily-digest" ? "daily-digest" : "immediate";
+
     const adminRecipient =
       process.env.ADMIN_NOTIFY_EMAIL ||
       process.env.ADMIN_NOTIFICATION_EMAIL ||
@@ -157,22 +163,25 @@ export async function POST(req: NextRequest) {
     });
     const adminSubject = `[AFREQA ${topic}] New submission from ${senderName}`;
 
-    runAfterResponse("contact-admin-notification", async () => {
-      try {
-        await sendEmail({
-          to: adminRecipient,
-          subject: adminSubject,
-          html: adminHtml,
-        });
-      } catch (err) {
-        logger.warn("Direct admin contact email failed; falling back to queue", { error: String(err) });
-        await enqueueAdminContactNotification({
-          to: adminRecipient,
-          subject: adminSubject,
-          html: adminHtml,
-        });
-      }
-    });
+    if (adminNotifyMode === "immediate") {
+      runAfterResponse("contact-admin-notification", async () => {
+        const res = await sendBudgetedEmail(
+          {
+            to: adminRecipient,
+            subject: adminSubject,
+            html: adminHtml,
+          },
+          "admin_notify",
+        );
+        if (res.status === "budget_exceeded" || res.status === "failed") {
+          await enqueueAdminContactNotification({
+            to: adminRecipient,
+            subject: adminSubject,
+            html: adminHtml,
+          }).catch(() => {});
+        }
+      });
+    }
 
     // 6. Applicant Confirmation (Static template only, per-recipient rate-limited 1/hour)
     const emailHash = crypto.createHash("sha256").update(senderEmail.toLowerCase()).digest("hex").slice(0, 24);
@@ -185,11 +194,14 @@ export async function POST(req: NextRequest) {
     if (recipientRate.allowed) {
       const confirmHtml = renderContactConfirmationEmail(topic);
       runAfterResponse("contact-applicant-confirmation", async () => {
-        await sendEmail({
-          to: senderEmail,
-          subject: "We Received Your Submission — AFREQA Nairobi",
-          html: confirmHtml,
-        });
+        await sendBudgetedEmail(
+          {
+            to: senderEmail,
+            subject: "We Received Your Submission — AFREQA Nairobi",
+            html: confirmHtml,
+          },
+          "applicant_confirm",
+        );
       });
     }
 

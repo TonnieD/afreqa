@@ -12,13 +12,15 @@ export function SubscribeSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [deliveryStatus, setDeliveryStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleQuickSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes("@")) {
       setError("Please provide a valid email address.");
+      document.getElementById("subscribe-quick-email")?.focus();
       return;
     }
 
@@ -41,7 +43,11 @@ export function SubscribeSection({
         throw new Error(data.error || "Failed to subscribe.");
       }
 
-      setSuccess(true);
+      setDeliveryStatus(data.deliveryStatus || "sent");
+      setSuccessMessage(
+        data.message ||
+          `We've sent a verification link to ${email}. Click it to confirm your frequency.`,
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -70,24 +76,47 @@ export function SubscribeSection({
               Join electronic dancers across Nairobi who receive private presale allocations, secret stage takeover notices, and exclusive festival updates.
             </p>
 
-            {success ? (
-              <div className="p-6 rounded-2xl bg-black/60 border border-pink-500/30 text-center animate-fadeIn">
-                <CheckCircle2 className="w-10 h-10 text-pink-400 mx-auto mb-2" />
-                <h4 className="font-bold text-lg text-white">Transmission Dispatched</h4>
-                <p className="text-xs text-zinc-300 mt-1">
-                  We&apos;ve sent a verification link to <span className="text-pink-400 font-mono">{email}</span>. Click it to confirm your frequency!
-                </p>
+            {successMessage ? (
+              <div
+                aria-live="polite"
+                className={`p-6 rounded-2xl bg-black/60 border text-center animate-fadeIn ${
+                  deliveryStatus === "blocked_allowlist" || deliveryStatus === "unconfigured"
+                    ? "border-amber-500/40"
+                    : "border-pink-500/30"
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-10 h-10 mx-auto mb-2 ${
+                    deliveryStatus === "blocked_allowlist" || deliveryStatus === "unconfigured"
+                      ? "text-amber-400"
+                      : "text-pink-400"
+                  }`}
+                />
+                <h4 className="font-bold text-lg text-white">
+                  {deliveryStatus === "blocked_allowlist" || deliveryStatus === "unconfigured"
+                    ? "Subscription Saved (Unverified)"
+                    : deliveryStatus === "queued"
+                    ? "Confirmation Queued"
+                    : "Confirmation Email Sent"}
+                </h4>
+                <p className="text-xs text-zinc-300 mt-1">{successMessage}</p>
               </div>
             ) : (
-              <form onSubmit={handleQuickSubmit} className="space-y-3">
-                {error && (
-                  <p className="text-xs text-red-400 font-mono">{error}</p>
-                )}
+              <form noValidate onSubmit={handleQuickSubmit} className="space-y-3">
+                <div aria-live="polite">
+                  {error && (
+                    <p id="subscribe-quick-error" role="alert" className="text-xs text-red-400 font-mono">
+                      {error}
+                    </p>
+                  )}
+                </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto">
                   <input
+                    id="subscribe-quick-email"
                     type="email"
-                    required
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? "subscribe-quick-error" : undefined}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"

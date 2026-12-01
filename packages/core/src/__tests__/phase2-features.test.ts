@@ -4,13 +4,13 @@ import {
   extractGoogleDriveFolderId,
   getAdminDisplayName,
   getCommunityEventEndTime,
-  getNairobiWeekendWindow,
-  hasAfreqaWeekendOverlap,
+  getNairobiNightKey,
+  getNairobiThisWeekWindow,
   isAdminNameUnset,
   parseMaxPastChronicles,
   partitionPastChronicles,
   sanitizeDisplayName,
-  selectWeekendCommunityEvents,
+  selectThisWeekCommunityEvents,
   stripControlChars,
   validateSafeHttpsUrl,
 } from "../events/helpers.js";
@@ -117,17 +117,18 @@ describe("Past Chronicles cap selection", () => {
   });
 });
 
-describe("Community 'EDM events this weekend' helpers", () => {
-  it("computes Friday 12:00 to Sunday 23:59:59.999 Nairobi window from Mon-Sun", () => {
-    // Monday 2026-11-30 00:05 EAT -> upcoming Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
-    const mon = getNairobiWeekendWindow(new Date("2026-11-30T00:05:00+03:00"));
-    expect(mon.start.toISOString()).toBe(new Date("2026-12-04T12:00:00+03:00").toISOString());
-    expect(mon.end.toISOString()).toBe(new Date("2026-12-06T23:59:59.999+03:00").toISOString());
+describe("Community 'EDM events this week' helpers", () => {
+  it("computes rolling 7-day Nairobi window [now, now + 7 days]", () => {
+    const now = new Date("2026-11-30T14:00:00+03:00");
+    const win = getNairobiThisWeekWindow(now);
+    expect(win.start.toISOString()).toBe(now.toISOString());
+    expect(win.end.toISOString()).toBe(new Date("2026-12-07T14:00:00+03:00").toISOString());
+  });
 
-    // Sunday 2026-12-06 23:55 EAT -> same weekend Fri 2026-12-04 12:00 to Sun 2026-12-06 23:59:59.999 EAT
-    const sun = getNairobiWeekendWindow(new Date("2026-12-06T23:55:00+03:00"));
-    expect(sun.start.toISOString()).toBe(mon.start.toISOString());
-    expect(sun.end.toISOString()).toBe(mon.end.toISOString());
+  it("attributes early-morning hours (<06:00 EAT) to the same Nairobi club night", () => {
+    expect(getNairobiNightKey(new Date("2026-12-05T22:00:00+03:00"))).toBe("2026-12-05");
+    expect(getNairobiNightKey(new Date("2026-12-06T02:30:00+03:00"))).toBe("2026-12-05");
+    expect(getNairobiNightKey(new Date("2026-12-06T14:00:00+03:00"))).toBe("2026-12-06");
   });
 
   it("defaults community listing endsAt to startsAt + 8 hours", () => {
@@ -137,19 +138,28 @@ describe("Community 'EDM events this weekend' helpers", () => {
     );
   });
 
-  it("hides community block when a published Afreqa event overlaps the weekend window", () => {
-    const win = getNairobiWeekendWindow(new Date("2026-12-02T12:00:00+03:00"));
-    const overlap = hasAfreqaWeekendOverlap(
-      [{ id: "a1", slug: "a1", status: "PUBLISHED", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }],
-      win,
-    );
-    expect(overlap).toBe(true);
+  it("hides only listings on the same Nairobi night as a published Afreqa event when excludeAfreqaNights is true", () => {
+    const now = new Date("2026-12-01T12:00:00+03:00");
+    const afreqaEvents = [
+      { id: "a1", slug: "a1", status: "PUBLISHED", date: new Date("2026-12-05T20:00:00+03:00"), doorsClose: "04:00" },
+    ];
+    const listings = [
+      { id: "same-night", status: "PUBLISHED", startsAt: new Date("2026-12-05T23:00:00+03:00"), endsAt: null },
+      { id: "other-night", status: "PUBLISHED", startsAt: new Date("2026-12-06T18:00:00+03:00"), endsAt: null },
+    ];
+    const filtered = selectThisWeekCommunityEvents(listings, {
+      now,
+      excludeAfreqaNights: true,
+      publishedAfreqaEvents: afreqaEvents,
+    });
+    expect(filtered.map((x) => x.id)).toEqual(["other-night"]);
 
-    const draftOnly = hasAfreqaWeekendOverlap(
-      [{ id: "a2", slug: "a2", status: "DRAFT", date: new Date("2026-12-05T19:00:00+03:00"), doorsClose: "04:00" }],
-      win,
-    );
-    expect(draftOnly).toBe(false);
+    const unfiltered = selectThisWeekCommunityEvents(listings, {
+      now,
+      excludeAfreqaNights: false,
+      publishedAfreqaEvents: afreqaEvents,
+    });
+    expect(unfiltered.map((x) => x.id)).toEqual(["same-night", "other-night"]);
   });
 
   it("filters ended listings, enforces max 8, and sorts by startsAt", () => {
@@ -160,11 +170,11 @@ describe("Community 'EDM events this weekend' helpers", () => {
       ...Array.from({ length: 10 }, (_, i) => ({
         id: `live-${i}`,
         status: "PUBLISHED",
-        startsAt: new Date(`2026-12-05T${String(19 + (i % 4)).padStart(2, "0")}:${String(i).padStart(2, "0")}:00+03:00`),
+        startsAt: new Date(`2026-12-06T${String(12 + i).padStart(2, "0")}:00:00+03:00`),
         endsAt: null,
       })),
     ];
-    const selected = selectWeekendCommunityEvents(listings, now, 8);
+    const selected = selectThisWeekCommunityEvents(listings, { now, limit: 8 });
     expect(selected).toHaveLength(8);
     expect(selected.some((s) => s.id === "ended" || s.id === "draft")).toBe(false);
   });
