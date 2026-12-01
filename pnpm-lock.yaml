@@ -92,8 +92,8 @@ importers:
         version: 5.9.3
     optionalDependencies:
       '@img/sharp-win32-x64':
-        specifier: ^0.33.5
-        version: 0.33.5
+        specifier: ^0.35.5
+        version: 0.35.5
 
   packages/core:
     dependencies:
@@ -139,8 +139,8 @@ importers:
         version: 5.9.3
     optionalDependencies:
       '@img/sharp-win32-x64':
-        specifier: ^0.33.5
-        version: 0.33.5
+        specifier: ^0.35.5
+        version: 0.35.5
 
   worker:
     dependencies:
