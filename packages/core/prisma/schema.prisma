@@ -703,3 +703,32 @@ model EmailHourlyUsage {
   updatedAt  DateTime @updatedAt
 }
 
+// ----------------------------------------------------
+// 12. TRACK OF THE WEEK (/music)
+// ----------------------------------------------------
+
+enum TrackProvider {
+  SPOTIFY
+  SOUNDCLOUD
+  YOUTUBE
+}
+
+model TrackOfTheWeek {
+  id          String        @id @default(cuid())
+  title       String        @db.VarChar(120)
+  artist      String        @db.VarChar(120)
+  provider    TrackProvider
+  sourceUrl   String
+  embedId     String
+  note        String?       @db.VarChar(280)
+  coverUrl    String?
+  startsAt    DateTime
+  status      EventStatus   @default(DRAFT)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, startsAt])
+  @@index([startsAt])
+}
+

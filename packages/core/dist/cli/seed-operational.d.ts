@@ -1,4 +1,5 @@
 import { PrismaClient } from "../../generated/prisma/index.js";
+export declare function normalizeFaqQuestion(q: string): string;
 export interface OperationalSeedOptions {
     dryRun: boolean;
     confirm: boolean;
@@ -22,6 +23,7 @@ export interface OperationalSeedSummary {
         albums: number;
         faqs: number;
         partners: number;
+        tracks: number;
     };
     inserted: {
         siteSettings: number;
@@ -32,6 +34,7 @@ export interface OperationalSeedSummary {
         albums: number;
         faqs: number;
         partners: number;
+        tracks: number;
     };
     skippedExisting: {
         siteSettings: number;
@@ -42,6 +45,7 @@ export interface OperationalSeedSummary {
         albums: number;
         faqs: number;
         partners: number;
+        tracks: number;
     };
     diffs: OperationalSeedDiffItem[];
 }

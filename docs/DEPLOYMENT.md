@@ -67,8 +67,8 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
 | :--- | :--- | :--- | :--- | :--- |
 | `NODE_ENV` | Vercel sets automatically | Yes | Prod / Preview | `production` |
 | `NEXT_PUBLIC_APP_URL` | Your Vercel demo URL | Yes | Prod / Preview | `https://afreqa-demo.vercel.app` |
-| `DATABASE_URL` | Neon `review` branch **pooled** endpoint (`afreqa_app`) | Yes | Prod / Preview *(Host-only secret)* | `postgresql://afreqa_app:<PASS>@ep-xxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&pgbouncer=true&connect_timeout=10` |
-| `DIRECT_URL` | Neon `review` branch **direct** endpoint (`afreqa_owner`) | Migrations/CLI only | Local / CI *(Host-only secret)* | `postgresql://afreqa_owner:<PASS>@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require&connect_timeout=15` |
+| `DATABASE_URL` | Neon `review` branch **pooled** endpoint (`afreqa_app`) | Yes | Prod / Preview *(Host-only secret)* | `postgresql://afreqa_app:<PASS>@ep-xxx-pooler.eu-central-1.aws.neon.tech/afreqa?sslmode=require&pgbouncer=true&connect_timeout=10` |
+| `DIRECT_URL` | Neon `review` branch **direct** endpoint (`afreqa_owner`) | Migrations/CLI only | Local / CI *(Host-only secret)* | `postgresql://afreqa_owner:<PASS>@ep-xxx.eu-central-1.aws.neon.tech/afreqa?sslmode=require&connect_timeout=15` |
 | `SESSION_SECRET` | PowerShell random 64-char hex | Yes | Prod / Preview *(Host-only secret)* | 64-char hex string |
 | `CRON_SECRET` | PowerShell random 64-char hex | Yes | Prod / Preview *(Host-only secret)* | 64-char hex string |
 | `STORAGE_DRIVER` | Fixed for Vercel demo | Yes | Prod / Preview | `vercel-blob` |
@@ -100,8 +100,8 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
 4. **Apply Migrations, `pg-boss`, & `AuditLog` Lock (`pnpm db:deploy`)**:
    From your local terminal in the repo root:
    ```powershell
-   $env:DIRECT_URL="postgresql://afreqa_owner:<OWNER_PASSWORD>@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require&connect_timeout=15"
-   $env:DATABASE_URL="postgresql://afreqa_app:<APP_PASSWORD>@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&pgbouncer=true&connect_timeout=10"
+   $env:DIRECT_URL="postgresql://afreqa_owner:<OWNER_PASSWORD>@ep-xxxx.eu-central-1.aws.neon.tech/afreqa?sslmode=require&connect_timeout=15"
+   $env:DATABASE_URL="postgresql://afreqa_app:<APP_PASSWORD>@ep-xxxx-pooler.eu-central-1.aws.neon.tech/afreqa?sslmode=require&pgbouncer=true&connect_timeout=10"
    pnpm db:deploy
    ```
 5. **Provision Super Admin, Seed Operational Content (Dry-Run First), & Verify**:
@@ -155,7 +155,7 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
   ```
   Confirm `200 OK` JSON response (`ok: true`) and confirm unauthenticated/query-string requests return `401`.
 - [ ] **Neon Cold-Start Check**: Wait 5+ minutes for Neon compute to suspend to zero, then load `/events` and submit a form -> confirm `withColdStartRetry` recovers cleanly.
-- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, `/events/[slug]`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, `https://drive.google.com` in `frame-src`, YouTube/Vimeo, Google Maps, Google Fonts).
+- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, `/events/[slug]`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, `https://drive.google.com`, `https://open.spotify.com`, `https://w.soundcloud.com`, `https://www.youtube-nocookie.com`, `https://player.vimeo.com` in `frame-src`, Google Maps, Google Fonts).
 
 ---
 

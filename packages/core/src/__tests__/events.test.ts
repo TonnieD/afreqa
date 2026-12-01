@@ -165,8 +165,9 @@ describe("Operational Seed & Migration Guardrails", () => {
       ticketPhase: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
       eventArtist: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
       album: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
-      faqItem: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
+      faqItem: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
       partner: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
+      trackOfTheWeek: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), create: vi.fn() },
     };
 
     await expect(
@@ -176,14 +177,15 @@ describe("Operational Seed & Migration Guardrails", () => {
     const dry = await runOperationalSeed(mockPrisma as never, { dryRun: true, confirm: false });
     expect(dry.dryRun).toBe(true);
     expect(dry.counts).toEqual({
-      siteSettings: 5,
+      siteSettings: 13,
       artists: 9,
       events: 3,
       ticketPhases: 5,
       eventArtists: 9,
       albums: 1,
-      faqs: 5,
+      faqs: 16,
       partners: 3,
+      tracks: 1,
     });
     expect(mockPrisma.event.create).not.toHaveBeenCalled();
     expect(mockPrisma.artist.create).not.toHaveBeenCalled();
@@ -205,11 +207,17 @@ describe("Operational Seed & Migration Guardrails", () => {
       eventArtist: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}), update: vi.fn() },
       album: { findUnique: vi.fn().mockResolvedValue(null), create: createAlbum, update: vi.fn() },
       faqItem: {
+        findMany: vi.fn().mockResolvedValue([]),
         findFirst: vi.fn().mockResolvedValue(null),
         update: vi.fn(),
         create: vi.fn().mockResolvedValue({}),
       },
       partner: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        update: vi.fn(),
+        create: vi.fn().mockResolvedValue({}),
+      },
+      trackOfTheWeek: {
         findFirst: vi.fn().mockResolvedValue(null),
         update: vi.fn(),
         create: vi.fn().mockResolvedValue({}),

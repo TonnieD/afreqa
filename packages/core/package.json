@@ -16,6 +16,10 @@
     "./media-url": {
       "types": "./dist/storage/media-url.d.ts",
       "default": "./dist/storage/media-url.js"
+    },
+    "./music": {
+      "types": "./dist/music/track.d.ts",
+      "default": "./dist/music/track.js"
     }
   },
   "scripts": {

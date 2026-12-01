@@ -6,7 +6,12 @@ import {
   PrismaClient,
   TicketPhaseStatus,
   TicketingMode,
+  TrackProvider,
 } from "../../generated/prisma/index.js";
+
+export function normalizeFaqQuestion(q: string): string {
+  return q.trim().toLowerCase().replace(/\s+/g, " ");
+}
 
 export interface OperationalSeedOptions {
   dryRun: boolean;
@@ -33,6 +38,7 @@ export interface OperationalSeedSummary {
     albums: number;
     faqs: number;
     partners: number;
+    tracks: number;
   };
   inserted: {
     siteSettings: number;
@@ -43,6 +49,7 @@ export interface OperationalSeedSummary {
     albums: number;
     faqs: number;
     partners: number;
+    tracks: number;
   };
   skippedExisting: {
     siteSettings: number;
@@ -53,6 +60,7 @@ export interface OperationalSeedSummary {
     albums: number;
     faqs: number;
     partners: number;
+    tracks: number;
   };
   diffs: OperationalSeedDiffItem[];
 }
@@ -96,7 +104,47 @@ export async function runOperationalSeed(
     {
       key: "community.enabled",
       value: "true",
-      description: "Controls visibility of the EDM Events This Weekend community section",
+      description: "Controls visibility of the EDM Events This Week community section",
+    },
+    {
+      key: "music.pastPicksVisible",
+      value: "true",
+      description: "Show past Track of the Week picks on /music",
+    },
+    {
+      key: "gallery.featuredVideoEnabled",
+      value: "false",
+      description: "Controls visibility of the Featured After-Movie video on /gallery",
+    },
+    {
+      key: "site.instagramUrl",
+      value: "https://instagram.com/afreqa_",
+      description: "Official Afreqa Instagram profile URL",
+    },
+    {
+      key: "site.tiktokUrl",
+      value: "https://tiktok.com/@afreqa_",
+      description: "Official Afreqa TikTok profile URL",
+    },
+    {
+      key: "site.xUrl",
+      value: "https://x.com/afreqa_",
+      description: "Official Afreqa X profile URL",
+    },
+    {
+      key: "site.youtubeUrl",
+      value: "https://youtube.com/@afreqanairobi",
+      description: "Official Afreqa YouTube channel URL",
+    },
+    {
+      key: "site.whatsappChannelUrl",
+      value: "https://whatsapp.com/channel/0029VbAYtdlCcW4lOTonkS0h",
+      description: "Official Afreqa WhatsApp Channel URL",
+    },
+    {
+      key: "site.footerTagline",
+      value: "Kenya's Hub for Electronic Dance Music.",
+      description: "Short tagline displayed in the site footer",
     },
   ];
 
@@ -350,6 +398,83 @@ export async function runOperationalSeed(
       category: FaqCategory.TRANSPORT,
       sortOrder: 5,
     },
+    {
+      question: "Where can I purchase authentic Afreqa tickets?",
+      answer:
+        "All official Afreqa tickets are exclusively sold online through our verified HustleSasa partner shop (https://afreqamusicfestival.hustlesasa.shop/). Each ticket delivers a unique, tamper-evident cryptographic QR code. We do NOT issue physical paper tickets in advance and do NOT recognize third-party unofficial resellers.",
+      category: FaqCategory.TICKETING,
+      sortOrder: 6,
+    },
+    {
+      question: "What is your refund and cancellation policy?",
+      answer:
+        "Per standard event policy, all ticket sales are strictly final and non-refundable. If an event is postponed or cancelled due to force majeure, tickets will automatically remain valid for the rescheduled date or refunds will be processed via HustleSasa according to the announced organizer timeline.",
+      category: FaqCategory.TICKETING,
+      sortOrder: 7,
+    },
+    {
+      question: "Do ticket prices increase as the event approaches?",
+      answer:
+        "Yes. Tickets are released in strictly capped allocations: Early Bird, Phase 1 General, and Final Release. Once an allocation sells out, the next price tier opens automatically. We strongly encourage locking in Early Bird allocations to secure the best pricing.",
+      category: FaqCategory.TICKETING,
+      sortOrder: 8,
+    },
+    {
+      question: "What is the age restriction to enter Afreqa?",
+      answer:
+        "Afreqa is strictly an 18+ event. You MUST present an original physical government-issued identification document at the gate (Kenya National ID, Valid Passport, or Valid Driver’s License). Student IDs, birth certificates, and digital smartphone screenshots are NOT accepted by gate security under any circumstances.",
+      category: FaqCategory.POLICIES,
+      sortOrder: 9,
+    },
+    {
+      question: "What time do doors open and what time is last entry?",
+      answer:
+        "Gates open at 18:00 EAT. Security and turnstiles operate throughout the night, with strict last entry at 02:00 EAT. Once gates close at 02:00, no further admissions will be processed even with a valid ticket.",
+      category: FaqCategory.POLICIES,
+      sortOrder: 10,
+    },
+    {
+      question: "Are pass-outs (leaving and returning) allowed?",
+      answer:
+        "No. To maintain the highest security standard and crowd perimeter integrity, pass-outs are strictly forbidden. When your QR code is scanned and you cross the turnstiles, exiting the festival terminates your entry. Re-entry requires purchasing a new ticket if capacity allows.",
+      category: FaqCategory.POLICIES,
+      sortOrder: 11,
+    },
+    {
+      question: "Is there secure parking available at the venue?",
+      answer:
+        "Yes. Secure, illuminated on-site parking is available with 24/7 private security guards. However, parking capacity is limited. We strongly advocate taking Uber, Bolt, or carpooling to reduce traffic and ensure a stress-free departure.",
+      category: FaqCategory.TRANSPORT,
+      sortOrder: 12,
+    },
+    {
+      question: "Where is the designated Uber / Bolt pick-up zone?",
+      answer:
+        "There is a clearly signposted rideshare drop-off and pickup portal located at the main outer gate perimeter, well-lit with dedicated traffic marshalling to ensure fast vehicle arrivals without blocking festival access.",
+      category: FaqCategory.TRANSPORT,
+      sortOrder: 13,
+    },
+    {
+      question: "What items are prohibited from entering the festival grounds?",
+      answer:
+        "For everyone’s safety, the following are strictly banned: outside food and beverages, alcoholic drinks, illegal narcotics and substances, weapons or sharp objects of any kind, professional camera rigs with detachable lenses (unless accredited with a media press pass), drones, and laser pointers. All attendees are subject to thorough metal detection and bag screening at gate entry.",
+      category: FaqCategory.VENUE,
+      sortOrder: 14,
+    },
+    {
+      question: "Are there medical personnel on-site?",
+      answer:
+        "Yes. Fully equipped emergency medical tents staffed by certified paramedics and ambulance services are stationed on-site throughout the entire duration of the event. If you or a friend feel unwell, dehydrated, or overwhelmed, our medical team provides confidential, non-judgmental care.",
+      category: FaqCategory.GENERAL,
+      sortOrder: 15,
+    },
+    {
+      question: "Is free drinking water available?",
+      answer:
+        "Yes. Free hydration stations are placed across the festival perimeter. You may bring empty reusable plastic water bottles (no glass or metal flasks) to refill freely throughout the night.",
+      category: FaqCategory.GENERAL,
+      sortOrder: 16,
+    },
   ];
 
   const partners = [
@@ -388,6 +513,20 @@ export async function runOperationalSeed(
     },
   ];
 
+  const tracks = [
+    {
+      title: "Push Up",
+      artist: "Creeds",
+      provider: TrackProvider.SPOTIFY,
+      sourceUrl: "https://open.spotify.com/track/0LUpXQGq7v5r4e25wRkFz5",
+      embedId: "0LUpXQGq7v5r4e25wRkFz5",
+      note: "Peak-time reverse bass anthem from Rave Alert Records.",
+      coverUrl: null,
+      startsAt: new Date("2026-10-01T00:00:00+03:00"),
+      status: EventStatus.PUBLISHED,
+    },
+  ];
+
   const forceUpdate = Boolean(options.forceUpdate);
   const summary: OperationalSeedSummary = {
     dryRun: options.dryRun,
@@ -401,6 +540,7 @@ export async function runOperationalSeed(
       albums: albums.length,
       faqs: faqs.length,
       partners: partners.length,
+      tracks: tracks.length,
     },
     inserted: {
       siteSettings: 0,
@@ -411,6 +551,7 @@ export async function runOperationalSeed(
       albums: 0,
       faqs: 0,
       partners: 0,
+      tracks: 0,
     },
     skippedExisting: {
       siteSettings: 0,
@@ -421,6 +562,7 @@ export async function runOperationalSeed(
       albums: 0,
       faqs: 0,
       partners: 0,
+      tracks: 0,
     },
     diffs: [],
   };
@@ -661,12 +803,21 @@ export async function runOperationalSeed(
     }
   }
 
+  const existingFaqRows = await prisma.faqItem.findMany({
+    select: { id: true, question: true, answer: true, category: true, sortOrder: true },
+  });
+  const existingFaqByNorm = new Map(
+    existingFaqRows.map((row) => [normalizeFaqQuestion(row.question), row]),
+  );
+
   for (const f of faqs) {
-    const existing = await prisma.faqItem.findFirst({ where: { question: f.question } });
+    const norm = normalizeFaqQuestion(f.question);
+    const existing = existingFaqByNorm.get(norm);
     if (!existing) {
       summary.inserted.faqs += 1;
       if (!options.dryRun) {
-        await prisma.faqItem.create({ data: f });
+        const created = await prisma.faqItem.create({ data: f });
+        existingFaqByNorm.set(norm, created);
       }
     } else {
       summary.skippedExisting.faqs += 1;
@@ -697,6 +848,36 @@ export async function runOperationalSeed(
           summary.diffs.push({ model: "Partner", key: p.name, changedFields: changed });
           if (!options.dryRun) {
             await prisma.partner.update({ where: { id: existing.id }, data: p });
+          }
+        }
+      }
+    }
+  }
+
+  for (const t of tracks) {
+    const existing = await prisma.trackOfTheWeek.findFirst({
+      where: { title: t.title, artist: t.artist },
+    });
+    if (!existing) {
+      summary.inserted.tracks += 1;
+      if (!options.dryRun) {
+        await prisma.trackOfTheWeek.create({ data: t });
+      }
+    } else {
+      summary.skippedExisting.tracks += 1;
+      if (forceUpdate) {
+        const changed = diffKeys(
+          existing as unknown as Record<string, unknown>,
+          t as unknown as Record<string, unknown>,
+        );
+        if (changed.length > 0) {
+          summary.diffs.push({
+            model: "TrackOfTheWeek",
+            key: `${t.artist} - ${t.title}`,
+            changedFields: changed,
+          });
+          if (!options.dryRun) {
+            await prisma.trackOfTheWeek.update({ where: { id: existing.id }, data: t });
           }
         }
       }

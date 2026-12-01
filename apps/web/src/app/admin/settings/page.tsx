@@ -16,6 +16,18 @@ export default async function AdminSettingsPage() {
           "community.excludeAfreqaNights",
           "email.welcomeEnabled",
           "contact.adminNotifyMode",
+          "music.pastPicksVisible",
+          "gallery.featuredVideoEnabled",
+          "gallery.featuredVideoUrl",
+          "gallery.featuredVideoTitle",
+          "site.instagramUrl",
+          "site.tiktokUrl",
+          "site.xUrl",
+          "site.youtubeUrl",
+          "site.whatsappChannelUrl",
+          "site.contactEmail",
+          "site.contactPhone",
+          "site.footerTagline",
         ],
       },
     },
@@ -29,7 +41,7 @@ export default async function AdminSettingsPage() {
           Site Settings
         </h1>
         <p className="text-xs text-afreqa-silver-mid mt-1 font-mono">
-          Configure Past Chronicles cap, community listings, and email delivery behaviour
+          Configure site links, email delivery, events, music, and gallery behaviour
         </p>
       </div>
 
@@ -42,6 +54,18 @@ export default async function AdminSettingsPage() {
         initialAdminNotifyMode={
           map.get("contact.adminNotifyMode") === "daily-digest" ? "daily-digest" : "immediate"
         }
+        initialPastPicksVisible={map.get("music.pastPicksVisible") !== "false"}
+        initialFeaturedVideoEnabled={map.get("gallery.featuredVideoEnabled") === "true"}
+        initialFeaturedVideoUrl={map.get("gallery.featuredVideoUrl") || ""}
+        initialFeaturedVideoTitle={map.get("gallery.featuredVideoTitle") || ""}
+        initialInstagramUrl={map.get("site.instagramUrl") || ""}
+        initialTiktokUrl={map.get("site.tiktokUrl") || ""}
+        initialXUrl={map.get("site.xUrl") || ""}
+        initialYoutubeUrl={map.get("site.youtubeUrl") || ""}
+        initialWhatsappChannelUrl={map.get("site.whatsappChannelUrl") || ""}
+        initialContactEmail={map.get("site.contactEmail") || ""}
+        initialContactPhone={map.get("site.contactPhone") || ""}
+        initialFooterTagline={map.get("site.footerTagline") || ""}
       />
     </div>
   );

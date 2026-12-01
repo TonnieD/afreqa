@@ -16,6 +16,10 @@ import {
   MessageCircle,
 } from "lucide-react";
 
+import { getPublicSiteLinks } from "@/lib/site-settings";
+
+export const revalidate = 300;
+
 export const metadata = {
   title: "About AFREQA | Nairobi's Tomorrowland Experience & Rave Culture",
   description:
@@ -24,9 +28,9 @@ export const metadata = {
 
 const SOCIAL_PROFILES = [
   {
+    key: "instagramUrl" as const,
     platform: "Instagram",
     handle: "@afreqa_",
-    url: "https://instagram.com/afreqa_",
     role: "The Visual Chronicle & Edition Portal",
     badge: "Official Gallery & Drops",
     color: "from-pink-500/20 via-purple-500/10 to-rose-500/20",
@@ -38,9 +42,9 @@ const SOCIAL_PROFILES = [
     action: "Follow on Instagram",
   },
   {
+    key: "tiktokUrl" as const,
     platform: "TikTok",
     handle: "@afreqa_",
-    url: "https://tiktok.com/@afreqa_",
     role: "The Raw Kinetic Pulse & Raver POV",
     badge: "High-BPM Energy & Fits",
     color: "from-cyan-500/20 via-blue-500/20 to-purple-500/20",
@@ -52,9 +56,9 @@ const SOCIAL_PROFILES = [
     action: "Watch on TikTok",
   },
   {
+    key: "xUrl" as const,
     platform: "X (Twitter)",
     handle: "@afreqa_",
-    url: "https://x.com/afreqa_",
     role: "The Real-Time Frequency Wire",
     badge: "Live Bulletins & Track IDs",
     color: "from-white/10 via-zinc-500/10 to-cyan-500/10",
@@ -154,7 +158,13 @@ const SONIC_PILLARS = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const siteLinks = await getPublicSiteLinks();
+  const activeSocialProfiles = SOCIAL_PROFILES.map((prof) => ({
+    ...prof,
+    url: siteLinks[prof.key],
+  })).filter((prof) => Boolean(prof.url));
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
       {/* 1. HERO HEADER */}
@@ -189,7 +199,7 @@ export default function AboutPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {SOCIAL_PROFILES.map((prof) => (
+          {activeSocialProfiles.map((prof) => (
             <div
               key={prof.platform}
               className={`rounded-3xl bg-[#0f1117]/85 backdrop-blur-md p-6 sm:p-7 border ${prof.border} flex flex-col justify-between space-y-5 hover:scale-[1.02] transition-all duration-300 shadow-2xl relative overflow-hidden group`}
@@ -249,15 +259,17 @@ export default function AboutPage() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <a
-              href="https://whatsapp.com/channel/0029VbAYtdlCcW4lOTonkS0h"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 transition font-bold"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp Channel</span>
-            </a>
+            {siteLinks.whatsappChannelUrl && (
+              <a
+                href={siteLinks.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 transition font-bold"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp Channel</span>
+              </a>
+            )}
             <Link
               href="/music"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white border border-white/10 transition"

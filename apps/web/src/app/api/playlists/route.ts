@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@afreqa/core";
-import { PLAYLISTS, type Playlist } from "@/lib/spotify";
+import type { Playlist } from "@/lib/spotify";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,8 @@ export async function GET() {
       return NextResponse.json(setting.jsonValue as unknown as Playlist[]);
     }
 
-    return NextResponse.json(PLAYLISTS);
+    return NextResponse.json([]);
   } catch {
-    return NextResponse.json(PLAYLISTS);
+    return NextResponse.json([]);
   }
 }

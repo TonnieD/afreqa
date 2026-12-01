@@ -16,5 +16,7 @@ export * from "./queue/index.js";
 export * from "./messaging/index.js";
 export * from "./payments/index.js";
 export * from "./events/helpers.js";
+export * from "./music/track.js";
+export * from "./settings/validation.js";
 export { z } from "zod";
 //# sourceMappingURL=index.d.ts.map

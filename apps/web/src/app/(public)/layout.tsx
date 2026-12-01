@@ -2,6 +2,7 @@ import React from "react";
 import Script from "next/script";
 import { db, getTicketCta, selectHeroEvent, warnIfDemoFlagsInProduction } from "@afreqa/core";
 import { Header } from "@/components/festival/Header";
+import { getPublicSiteLinks } from "@/lib/site-settings";
 import { Footer } from "@/components/festival/Footer";
 import { LaserBeams } from "@/components/festival/LaserBeams";
 import { getPublicThisWeekCommunityListings } from "@/lib/public-events";
@@ -18,6 +19,7 @@ export default async function PublicLayout({
 
   let ticketHref = "/#subscribe";
   let thisWeekCount = 0;
+  const siteLinks = await getPublicSiteLinks();
   try {
     const now = new Date();
     const events = await db.event.findMany({
@@ -84,7 +86,7 @@ export default async function PublicLayout({
       <main className="flex-1 relative z-10 pt-20">
         {children}
       </main>
-      <Footer ticketHref={ticketHref} thisWeekCount={thisWeekCount} />
+      <Footer ticketHref={ticketHref} thisWeekCount={thisWeekCount} siteLinks={siteLinks} />
     </div>
   );
 }

@@ -1,129 +1,186 @@
 "use client";
 
 import React, { useState } from "react";
-import { Flame, Radio, Sparkles, ArrowUpRight, Share2, Disc3, Gauge, Music2 } from "lucide-react";
-import { TRACK_OF_THE_WEEK } from "@/lib/spotify";
+import Image from "next/image";
+import { Flame, ArrowUpRight, Share2, Play, Disc3, Check } from "lucide-react";
 
-export function TrackOfTheWeek() {
+export interface PublicTrackPick {
+  id: string;
+  title: string;
+  artist: string;
+  provider: "SPOTIFY" | "SOUNDCLOUD" | "YOUTUBE";
+  sourceUrl: string;
+  embedUrl: string;
+  note: string | null;
+  coverSrc: string | null;
+}
+
+interface TrackOfTheWeekProps {
+  currentTrack: PublicTrackPick | null;
+  pastPicks?: PublicTrackPick[];
+  pastPicksVisible?: boolean;
+}
+
+export function TrackOfTheWeek({
+  currentTrack,
+  pastPicks = [],
+  pastPicksVisible = true,
+}: TrackOfTheWeekProps) {
+  const [loaded, setLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
-  const track = TRACK_OF_THE_WEEK;
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(track.spotifyUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  if (!currentTrack) {
+    return null;
+  }
+
+  const handleShare = async () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(currentTrack.sourceUrl);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // Ignore clipboard denial
+      }
     }
   };
 
+  const providerLabel =
+    currentTrack.provider === "SPOTIFY"
+      ? "Spotify"
+      : currentTrack.provider === "SOUNDCLOUD"
+      ? "SoundCloud"
+      : "YouTube";
+
   return (
-    <div className="rounded-3xl glass-panel p-6 sm:p-10 lg:p-12 relative overflow-hidden border border-pink-500/30 shadow-2xl bg-gradient-to-br from-[#0c0d13] via-[#121622] to-[#0c0d13]">
-      {/* Ambient stage glow */}
-      <div className="absolute top-0 right-1/3 w-80 h-80 bg-purple-900/15 rounded-full blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-pink-900/10 rounded-full blur-[150px] pointer-events-none" />
-
-      {/* Header Tag */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/10">
-        <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-pink-500/15 border border-pink-500/30 text-pink-300 text-xs font-mono font-bold tracking-widest uppercase">
-          <Flame className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
-          <span>AFREQA TRACK OF THE WEEK</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-zinc-400 px-3 py-1 rounded-full bg-white/5 border border-white/10">
-            {track.weekNumber}
-          </span>
-          <button
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-zinc-300 transition"
-            title="Copy track link"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span>{copied ? "Copied!" : "Share"}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Grid: Track Breakdown & Spotify Player */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-center">
-        {/* Left: Track Information & Curator Analysis */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="space-y-2">
-            <span className="text-xs font-mono uppercase tracking-wider text-emerald-400 font-semibold flex items-center gap-1.5">
-              <Disc3 className="w-4 h-4 animate-spin [animation-duration:8s]" />
-              {track.genre}
-            </span>
-            <h3 className="font-display font-black text-3xl sm:text-5xl text-white tracking-tight">
-              {track.title}
-            </h3>
-            <p className="text-base sm:text-lg text-zinc-300 font-medium">
-              By <span className="text-white font-bold">{track.artist}</span>
-              {track.remixOrMix && (
-                <span className="text-zinc-400 text-sm ml-2">({track.remixOrMix})</span>
-              )}
-            </p>
+    <div className="space-y-8">
+      <div className="rounded-3xl glass-panel p-6 sm:p-10 lg:p-12 relative overflow-hidden border border-pink-500/30 shadow-2xl bg-gradient-to-br from-[#0c0d13] via-[#121622] to-[#0c0d13]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/10">
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-pink-500/15 border border-pink-500/30 text-pink-300 text-xs font-mono font-bold tracking-widest uppercase">
+            <Flame className="w-3.5 h-3.5 text-pink-400" />
+            <span>AFREQA TRACK OF THE WEEK</span>
           </div>
 
-          {/* Technical Audio Specs Pill Strip */}
-          <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-zinc-300">
-              <Gauge className="w-3.5 h-3.5 text-pink-400" />
-              <span>{track.bpm} BPM</span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-mono text-zinc-400 px-3 py-1 rounded-full bg-white/5 border border-white/10 uppercase">
+              {providerLabel}
+            </span>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-zinc-300 transition"
+              title="Copy track link"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+              <span>{copied ? "Copied!" : "Share"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <div className="space-y-2">
+              <h3 className="font-display font-black text-3xl sm:text-5xl text-white tracking-tight">
+                {currentTrack.title}
+              </h3>
+              <p className="text-base sm:text-lg text-zinc-300 font-medium">
+                By <span className="text-white font-bold">{currentTrack.artist}</span>
+              </p>
             </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-zinc-300">
-              <Music2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Key: {track.key}</span>
-            </div>
-            {track.label && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/60 border border-white/10 text-zinc-400">
-                <span>Label: {track.label}</span>
+
+            {currentTrack.note && (
+              <div className="rounded-2xl bg-black/40 border border-white/10 p-5">
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                  {currentTrack.note}
+                </p>
               </div>
             )}
-          </div>
 
-          {/* Curator Analysis Note */}
-          <div className="rounded-2xl bg-black/40 border border-white/10 p-5 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-              <span className="text-pink-400 font-bold uppercase tracking-wider">
-                Sound Assessment
-              </span>
-              <span>{track.curator}</span>
+            <div className="flex items-center gap-4 pt-1">
+              <a
+                href={currentTrack.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white font-extrabold text-xs uppercase tracking-wider transition-all"
+              >
+                <span>Open on {providerLabel}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
             </div>
-            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed font-normal">
-              &ldquo;{track.curatorNote}&rdquo;
-            </p>
           </div>
 
-          <div className="flex items-center gap-4 pt-2">
-            <a
-              href={track.spotifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black font-extrabold text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#1DB954]/20 active:scale-95"
-            >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.498 17.306c-.217.354-.678.468-1.033.253-2.83-1.73-6.395-2.121-10.592-1.162-.405.093-.812-.162-.904-.567-.093-.404.162-.812.567-.905 4.588-1.048 8.528-.601 11.71 1.349.354.215.467.676.252 1.032zm1.467-3.264c-.273.444-.855.586-1.299.313-3.24-1.993-8.178-2.57-12.01-1.405-.494.15-1.023-.13-1.173-.623-.15-.494.13-1.023.623-1.173 4.382-1.33 9.816-.689 13.546 1.6 443.272.585.855.313 1.298zm.135-3.398C15.222 8.35 8.825 8.14 5.137 9.26c-.595.18-1.226-.16-1.407-.756-.18-.596.16-1.226.756-1.407 4.238-1.286 11.306-1.047 15.772 1.604.536.319.712 1.018.393 1.554-.319.535-1.018.712-1.551.394z" />
-              </svg>
-              <span>Play on Spotify</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
+          <div className="lg:col-span-6">
+            {loaded ? (
+              <div className="rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
+                <iframe
+                  title={`${currentTrack.title} by ${currentTrack.artist} (${providerLabel} player)`}
+                  src={currentTrack.embedUrl}
+                  width="100%"
+                  height={currentTrack.provider === "YOUTUBE" ? 315 : 352}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                  allow="encrypted-media; picture-in-picture"
+                  className="w-full border-0"
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoaded(true)}
+                className="group relative w-full h-[315px] sm:h-[352px] rounded-2xl overflow-hidden border border-white/15 bg-[#07040d] flex flex-col items-center justify-center gap-4 text-center p-6 hover:border-pink-500/50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
+                aria-label={`Load ${providerLabel} player for ${currentTrack.title} by ${currentTrack.artist}`}
+              >
+                {currentTrack.coverSrc ? (
+                  <Image
+                    src={currentTrack.coverSrc}
+                    alt={`${currentTrack.title} cover`}
+                    fill
+                    unoptimized
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover opacity-40 group-hover:opacity-50 transition"
+                  />
+                ) : (
+                  <Disc3 className="w-12 h-12 text-pink-400/50" />
+                )}
+                <div className="relative z-10 flex flex-col items-center gap-3">
+                  <span className="w-16 h-16 rounded-full bg-pink-600 group-hover:bg-pink-500 text-white flex items-center justify-center shadow-xl transition-transform group-hover:scale-105">
+                    <Play className="w-7 h-7 ml-0.5 fill-current" />
+                  </span>
+                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-white">
+                    Click to load {providerLabel} player
+                  </span>
+                </div>
+              </button>
+            )}
           </div>
-        </div>
-
-        {/* Right: Spotify Embedded Track Player */}
-        <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl p-2">
-          <iframe
-            title={`${track.title} - ${track.artist}`}
-            src={`https://open.spotify.com/embed/track/${track.spotifyTrackId}?utm_source=generator&theme=0`}
-            width="100%"
-            height="352"
-            frameBorder="0"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            className="w-full rounded-xl"
-          />
         </div>
       </div>
+
+      {pastPicksVisible && pastPicks.length > 0 && (
+        <div className="rounded-2xl bg-[#0f1117]/80 border border-white/10 p-6 space-y-4">
+          <h3 className="font-display font-bold text-base text-white uppercase tracking-wide">
+            Past Picks ({pastPicks.length})
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {pastPicks.map((pick) => (
+              <a
+                key={pick.id}
+                href={pick.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3.5 rounded-xl bg-black/40 border border-white/10 hover:border-pink-500/40 transition flex items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-white truncate">{pick.title}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">{pick.artist}</div>
+                </div>
+                <ArrowUpRight className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

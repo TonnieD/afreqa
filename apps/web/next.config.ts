@@ -22,7 +22,7 @@ const cspReportOnlyDirectives = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   `img-src 'self' data: blob: https://*.public.blob.vercel-storage.com${blobOriginExtra} https://*.vercel-storage.com https://i.ytimg.com https://i.vimeocdn.com`,
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://www.google.com https://maps.google.com https://drive.google.com",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://www.google.com https://maps.google.com https://drive.google.com",
   `connect-src 'self' https://*.public.blob.vercel-storage.com https://blob.vercel-storage.com https://*.vercel-storage.com${connectSrcExtra}`,
   "frame-ancestors 'self'",
   "object-src 'none'",

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { db, resolveMediaUrl } from "@afreqa/core";
+import { db, parseFeaturedVideoUrl, resolveMediaUrl } from "@afreqa/core";
 import { Camera, Film, ArrowUpRight, Sparkles } from "lucide-react";
 import { VideoPlayer } from "@/components/media/VideoPlayer";
 
@@ -11,47 +11,6 @@ export const metadata = {
   description:
     "Explore high-energy photo archives and official after-movies capturing Kenya's electronic dance music movement.",
 };
-
-function parseFeaturedVideoUrl(
-  rawUrl: string | null | undefined,
-): { provider: "youtube" | "vimeo"; providerId: string } | null {
-  if (!rawUrl || !rawUrl.trim()) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-    return null;
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (host === "youtu.be") {
-    const id = parsed.pathname.slice(1).split("/")[0];
-    if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) {
-      return { provider: "youtube", providerId: id };
-    }
-    return null;
-  }
-  if (host === "www.youtube.com" || host === "youtube.com" || host === "m.youtube.com") {
-    const v = parsed.searchParams.get("v");
-    if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) {
-      return { provider: "youtube", providerId: v };
-    }
-    const shortsOrEmbed = parsed.pathname.match(/^\/(?:shorts|embed)\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
-    if (shortsOrEmbed && shortsOrEmbed[1]) {
-      return { provider: "youtube", providerId: shortsOrEmbed[1] };
-    }
-    return null;
-  }
-  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
-    const match = parsed.pathname.match(/^\/(?:video\/)?(\d{5,12})(?:\/|$)/);
-    if (match && match[1]) {
-      return { provider: "vimeo", providerId: match[1] };
-    }
-  }
-  return null;
-}
 
 export default async function GalleryPage() {
   let albums: Array<{

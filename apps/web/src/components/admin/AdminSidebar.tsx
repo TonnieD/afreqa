@@ -36,6 +36,8 @@ const NAV_ITEMS = [
   { label: "Artists & Lineup", href: "/admin/artists", icon: Users },
   { label: "Inquiries & Inbox", href: "/admin/inquiries", icon: MessageSquare, badge: true },
   { label: "Spotify Playlists", href: "/admin/playlists", icon: Music, minRole: ["SUPER_ADMIN", "ADMIN"] },
+  { label: "Track of the Week", href: "/admin/track-of-the-week", icon: Music },
+  { label: "FAQ", href: "/admin/faq", icon: MessageSquare },
   { label: "Subscribers & CRM", href: "/admin/subscribers", icon: Mail, minRole: ["SUPER_ADMIN", "ADMIN", "SUPPORT"] },
   { label: "Email Campaigns", href: "/admin/campaigns", icon: Mail, minRole: ["SUPER_ADMIN", "ADMIN"] },
   { label: "Media & Gallery", href: "/admin/gallery", icon: ImageIcon },

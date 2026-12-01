@@ -138,21 +138,23 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
             ticketPhase: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
             eventArtist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
             album: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn(), update: vitest_1.vi.fn() },
-            faqItem: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
+            faqItem: { findMany: vitest_1.vi.fn().mockResolvedValue([]), findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
             partner: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
+            trackOfTheWeek: { findFirst: vitest_1.vi.fn().mockResolvedValue(null), update: vitest_1.vi.fn(), create: vitest_1.vi.fn() },
         };
         await (0, vitest_1.expect)((0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: false, confirm: false })).rejects.toThrow(/--confirm/);
         const dry = await (0, seed_operational_js_1.runOperationalSeed)(mockPrisma, { dryRun: true, confirm: false });
         (0, vitest_1.expect)(dry.dryRun).toBe(true);
         (0, vitest_1.expect)(dry.counts).toEqual({
-            siteSettings: 5,
+            siteSettings: 13,
             artists: 9,
             events: 3,
             ticketPhases: 5,
             eventArtists: 9,
             albums: 1,
-            faqs: 5,
+            faqs: 16,
             partners: 3,
+            tracks: 1,
         });
         (0, vitest_1.expect)(mockPrisma.event.create).not.toHaveBeenCalled();
         (0, vitest_1.expect)(mockPrisma.artist.create).not.toHaveBeenCalled();
@@ -173,11 +175,17 @@ const seed_operational_js_1 = require("../cli/seed-operational.js");
             eventArtist: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: vitest_1.vi.fn().mockResolvedValue({}), update: vitest_1.vi.fn() },
             album: { findUnique: vitest_1.vi.fn().mockResolvedValue(null), create: createAlbum, update: vitest_1.vi.fn() },
             faqItem: {
+                findMany: vitest_1.vi.fn().mockResolvedValue([]),
                 findFirst: vitest_1.vi.fn().mockResolvedValue(null),
                 update: vitest_1.vi.fn(),
                 create: vitest_1.vi.fn().mockResolvedValue({}),
             },
             partner: {
+                findFirst: vitest_1.vi.fn().mockResolvedValue(null),
+                update: vitest_1.vi.fn(),
+                create: vitest_1.vi.fn().mockResolvedValue({}),
+            },
+            trackOfTheWeek: {
                 findFirst: vitest_1.vi.fn().mockResolvedValue(null),
                 update: vitest_1.vi.fn(),
                 create: vitest_1.vi.fn().mockResolvedValue({}),

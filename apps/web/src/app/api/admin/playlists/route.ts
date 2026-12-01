@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { assertSameOrigin } from "@/lib/csrf";
 import { getSessionUser } from "@/lib/auth";
 import { db, hasPermission, recordAuditLog } from "@afreqa/core";
-import { PLAYLISTS, type Playlist } from "@/lib/spotify";
+import { type Playlist } from "@/lib/spotify";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +24,9 @@ export async function GET() {
       return NextResponse.json(setting.jsonValue as unknown as Playlist[]);
     }
 
-    return NextResponse.json(PLAYLISTS);
+    return NextResponse.json([]);
   } catch {
-    return NextResponse.json(PLAYLISTS);
+    return NextResponse.json([]);
   }
 }
 
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get current playlists
-    let currentPlaylists: Playlist[] = PLAYLISTS;
+    let currentPlaylists: Playlist[] = [];
     const setting = await db.siteSetting.findUnique({ where: { key: SETTING_KEY } });
     if (setting?.jsonValue && Array.isArray(setting.jsonValue)) {
       currentPlaylists = setting.jsonValue as unknown as Playlist[];
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
       payload: { title: newPlaylist.title },
     });
 
+    revalidatePath("/music");
+    revalidatePath("/");
     return NextResponse.json(newPlaylist);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to create playlist";
@@ -133,6 +136,8 @@ export async function PUT(req: NextRequest) {
           jsonValue: fullList as any,
         },
       });
+      revalidatePath("/music");
+      revalidatePath("/");
       return NextResponse.json(fullList);
     }
 
@@ -140,7 +145,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Playlist ID required" }, { status: 400 });
     }
 
-    let currentPlaylists: Playlist[] = PLAYLISTS;
+    let currentPlaylists: Playlist[] = [];
     const setting = await db.siteSetting.findUnique({ where: { key: SETTING_KEY } });
     if (setting?.jsonValue && Array.isArray(setting.jsonValue)) {
       currentPlaylists = setting.jsonValue as unknown as Playlist[];
@@ -188,6 +193,8 @@ export async function PUT(req: NextRequest) {
       resourceId: id,
     });
 
+    revalidatePath("/music");
+    revalidatePath("/");
     return NextResponse.json(updatedList.find((p) => p.id === id));
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update playlist";
@@ -211,7 +218,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    let currentPlaylists: Playlist[] = PLAYLISTS;
+    let currentPlaylists: Playlist[] = [];
     const setting = await db.siteSetting.findUnique({ where: { key: SETTING_KEY } });
     if (setting?.jsonValue && Array.isArray(setting.jsonValue)) {
       currentPlaylists = setting.jsonValue as unknown as Playlist[];
@@ -238,6 +245,8 @@ export async function DELETE(req: NextRequest) {
       resourceId: id,
     });
 
+    revalidatePath("/music");
+    revalidatePath("/");
     return NextResponse.json({ success: true, count: updatedList.length });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to delete playlist";

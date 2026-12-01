@@ -16,14 +16,16 @@ import {
   Clock,
   Disc,
 } from "lucide-react";
-import { PLAYLISTS, LIVE_PLAYLISTS, type Playlist } from "@/lib/spotify";
+import { type Playlist } from "@/lib/spotify";
 
-export { PLAYLISTS, LIVE_PLAYLISTS, type Playlist };
+export { type Playlist };
 
 export function SpotifySection({ initialPlaylists }: { initialPlaylists?: Playlist[] }) {
-  const [allPlaylists, setAllPlaylists] = useState<Playlist[]>(initialPlaylists || PLAYLISTS);
+  const [allPlaylists, setAllPlaylists] = useState<Playlist[]>(initialPlaylists || []);
   const [filterMode, setFilterMode] = useState<"all" | "live">("all");
-  const [activePlaylist, setActivePlaylist] = useState<Playlist>(allPlaylists[0] || PLAYLISTS[0]);
+  const [activePlaylist, setActivePlaylist] = useState<Playlist | null>(
+    (initialPlaylists && initialPlaylists[0]) || null,
+  );
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -33,6 +35,7 @@ export function SpotifySection({ initialPlaylists }: { initialPlaylists?: Playli
         if (data && Array.isArray(data) && data.length > 0) {
           setAllPlaylists(data);
           setActivePlaylist((prev) => {
+            if (!prev) return data[0];
             const found = data.find((p: Playlist) => p.id === prev.id);
             return found || data[0];
           });
@@ -40,6 +43,10 @@ export function SpotifySection({ initialPlaylists }: { initialPlaylists?: Playli
       })
       .catch(() => {});
   }, []);
+
+  if (allPlaylists.length === 0 || !activePlaylist) {
+    return null;
+  }
 
   const livePlaylists = allPlaylists.filter((p) => p.status === "live");
   const displayedPlaylists = filterMode === "live" ? livePlaylists : allPlaylists;

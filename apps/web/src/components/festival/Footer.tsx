@@ -4,13 +4,16 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Instagram, Youtube, MessageCircle, ArrowUpRight, Shield, Heart } from "lucide-react";
+import type { PublicSiteLinks } from "@/lib/site-settings";
 
 export function Footer({
   ticketHref = "/go/tickets/store",
   thisWeekCount = 0,
+  siteLinks,
 }: {
   ticketHref?: string;
   thisWeekCount?: number;
+  siteLinks?: PublicSiteLinks;
 }) {
   return (
     <footer className="relative bg-[#070709] border-t border-white/10 pt-16 pb-12 overflow-hidden z-10">
@@ -33,55 +36,79 @@ export function Footer({
               </span>
             </Link>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              <strong className="text-white">A Tomorrowland XP in Nairobi.</strong> Dedicated to uncompromising electronic music: Progressive EDM (Tomorrowland anthems), Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep.
+              {siteLinks?.footerTagline || (
+                <>
+                  <strong className="text-white">A Tomorrowland XP in Nairobi.</strong> Dedicated to uncompromising electronic music: Progressive EDM (Tomorrowland anthems), Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep.
+                </>
+              )}
             </p>
             <div className="pt-2">
               <div className="text-[11px] font-mono uppercase tracking-wider text-pink-400 font-bold mb-2">
                 Official Channels (@afreqa_)
               </div>
-              <div className="flex items-center gap-2.5">
-                <a
-                  href="https://instagram.com/afreqa_"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Instagram: @afreqa_ • Official Gallery, After-Movies & Announcements"
-                  className="p-2.5 rounded-full glass-panel text-pink-400 hover:text-white hover:border-pink-500/40 transition-all"
-                  aria-label="Afreqa Instagram @afreqa_"
-                >
-                  <Instagram className="w-4 h-4" />
-                </a>
-                <a
-                  href="https://tiktok.com/@afreqa_"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="TikTok: @afreqa_ • 160 BPM Rave Drops, Crowd POVs & Fit Checks"
-                  className="px-2.5 py-1.5 rounded-full glass-panel text-cyan-400 hover:text-white hover:border-cyan-500/40 transition-all font-mono font-bold text-[11px]"
-                  aria-label="Afreqa TikTok @afreqa_"
-                >
-                  TT
-                </a>
-              <a
-                href="https://x.com/afreqa_"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Afreqa on X"
-                className="p-2.5 rounded-full glass-panel text-zinc-400 hover:text-white hover:border-white/25 transition-all"
-                aria-label="Afreqa X"
-              >
-                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-              </a>
-              <a
-                href="https://whatsapp.com/channel/0029VbAYtdlCcW4lOTonkS0h"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Join Afreqa WhatsApp Channel"
-                className="p-2.5 rounded-full glass-panel text-emerald-400 hover:border-emerald-500/50 transition-all"
-                aria-label="Afreqa WhatsApp Channel"
-              >
-                <MessageCircle className="w-4 h-4" />
-              </a>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {siteLinks?.instagramUrl && (
+                  <a
+                    href={siteLinks.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Instagram: @afreqa_ • Official Gallery, After-Movies & Announcements"
+                    className="p-2.5 rounded-full glass-panel text-pink-400 hover:text-white hover:border-pink-500/40 transition-all"
+                    aria-label="Afreqa Instagram @afreqa_"
+                  >
+                    <Instagram className="w-4 h-4" />
+                  </a>
+                )}
+                {siteLinks?.tiktokUrl && (
+                  <a
+                    href={siteLinks.tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="TikTok: @afreqa_ • 160 BPM Rave Drops, Crowd POVs & Fit Checks"
+                    className="px-2.5 py-1.5 rounded-full glass-panel text-cyan-400 hover:text-white hover:border-cyan-500/40 transition-all font-mono font-bold text-[11px]"
+                    aria-label="Afreqa TikTok @afreqa_"
+                  >
+                    TT
+                  </a>
+                )}
+                {siteLinks?.xUrl && (
+                  <a
+                    href={siteLinks.xUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Afreqa on X"
+                    className="p-2.5 rounded-full glass-panel text-zinc-400 hover:text-white hover:border-white/25 transition-all"
+                    aria-label="Afreqa X"
+                  >
+                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                    </svg>
+                  </a>
+                )}
+                {siteLinks?.youtubeUrl && (
+                  <a
+                    href={siteLinks.youtubeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Afreqa on YouTube"
+                    className="p-2.5 rounded-full glass-panel text-red-400 hover:text-white hover:border-red-500/40 transition-all"
+                    aria-label="Afreqa YouTube"
+                  >
+                    <Youtube className="w-4 h-4" />
+                  </a>
+                )}
+                {siteLinks?.whatsappChannelUrl && (
+                  <a
+                    href={siteLinks.whatsappChannelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Join Afreqa WhatsApp Channel"
+                    className="p-2.5 rounded-full glass-panel text-emerald-400 hover:border-emerald-500/50 transition-all"
+                    aria-label="Afreqa WhatsApp Channel"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </a>
+                )}
               <Link
                 href="/music"
                 title="Afreqa Curated Spotify Playlists"

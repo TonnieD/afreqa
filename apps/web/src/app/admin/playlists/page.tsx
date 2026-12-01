@@ -1,7 +1,7 @@
 import { requireAuth } from "@/lib/auth";
 import { db } from "@afreqa/core";
 import { PlaylistsManager } from "@/components/admin/PlaylistsManager";
-import { PLAYLISTS, type Playlist } from "@/lib/spotify";
+import type { Playlist } from "@/lib/spotify";
 
 export const metadata = {
   title: "Spotify Playlists | Afreqa Operations",
@@ -10,7 +10,7 @@ export const metadata = {
 export default async function AdminPlaylistsPage() {
   await requireAuth("events:read");
 
-  let playlists: Playlist[] = PLAYLISTS;
+  let playlists: Playlist[] = [];
   try {
     const setting = await db.siteSetting.findUnique({
       where: { key: "spotify.playlists" },
