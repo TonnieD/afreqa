@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
   db,
+  getActiveSeason,
   getStartedBoss,
   getStorageDriverName,
   getStorageProvider,
@@ -49,6 +51,7 @@ async function handleCron(req: NextRequest) {
     tempUploadsCleaned: 0,
     rateLimitsCleaned: 0,
     unverifiedCleaned: 0,
+    seasonFlippedTo: null as string | null,
     exitedEarly: false,
     timedOut: false,
   };
@@ -316,6 +319,55 @@ async function handleCron(req: NextRequest) {
       summary.unverifiedCleaned = subRes.count;
     } catch (err) {
       logger.error("Database cleanup failed in cron", err);
+    }
+
+    // 4. Production-only seasonal theme boundary flip detection (never write in preview/dev)
+    if (process.env.VERCEL_ENV === "production") {
+      try {
+        const themeRows = await db.siteSetting.findMany({
+          where: {
+            key: {
+              in: [
+                "theme.mode",
+                "theme.season",
+                "theme.startsAt",
+                "theme.endsAt",
+                "theme.lastActiveSeason",
+              ],
+            },
+          },
+          select: { key: true, value: true },
+        });
+        const themeMap = new Map(themeRows.map((r) => [r.key, r.value]));
+        const currentSeason =
+          getActiveSeason(
+            new Date(),
+            {
+              mode: themeMap.get("theme.mode"),
+              season: themeMap.get("theme.season"),
+              startsAt: themeMap.get("theme.startsAt"),
+              endsAt: themeMap.get("theme.endsAt"),
+            },
+            process.env,
+          ) ?? "";
+        const previousSeason = themeMap.get("theme.lastActiveSeason") ?? "";
+
+        if (currentSeason !== previousSeason) {
+          await db.siteSetting.upsert({
+            where: { key: "theme.lastActiveSeason" },
+            update: { value: currentSeason },
+            create: {
+              key: "theme.lastActiveSeason",
+              value: currentSeason,
+              description: "Last active season observed by cron for ISR revalidation",
+            },
+          });
+          revalidatePath("/", "layout");
+          summary.seasonFlippedTo = currentSeason || "none";
+        }
+      } catch (err) {
+        logger.warn("Seasonal theme boundary check failed in cron", { error: String(err) });
+      }
     }
   }
 

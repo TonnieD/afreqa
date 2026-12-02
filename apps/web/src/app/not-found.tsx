@@ -5,7 +5,7 @@ import { ArrowLeft, Radio } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-afreqa-shadow flex flex-col items-center justify-center p-6 text-center relative overflow-hidden selection:bg-pink-600 selection:text-white">
+    <main className="min-h-screen bg-afreqa-shadow flex flex-col items-center justify-center p-6 text-center relative overflow-hidden selection:bg-pink-600 selection:text-white">
       {/* Background violet stage ember */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-purple-900/15 rounded-full blur-[140px] pointer-events-none" />
 
@@ -43,7 +43,7 @@ export default function NotFound() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

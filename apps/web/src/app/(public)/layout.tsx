@@ -48,7 +48,7 @@ export default async function PublicLayout({
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-afreqa-shadow text-afreqa-chrome-high selection:bg-pink-600 selection:text-white">
+    <div className="afq-pub-shell relative min-h-screen flex flex-col bg-afreqa-shadow text-afreqa-chrome-high selection:bg-pink-600 selection:text-white">
       <LaserBeams />
       {process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID && (
         <Script

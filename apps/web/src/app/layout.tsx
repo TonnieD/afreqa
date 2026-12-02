@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { getServerActiveSeason } from "@/lib/season";
+import { SeasonalStyles } from "@/components/seasonal/SeasonalStyles";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://afreqa.com";
 
@@ -80,14 +82,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const activeSeason = await getServerActiveSeason();
+
   return (
-    <html lang="en" className="dark scroll-smooth">
+    <html
+      lang="en"
+      className="dark scroll-smooth"
+      {...(activeSeason ? { "data-season": activeSeason } : {})}
+    >
       <body className="antialiased bg-afreqa-shadow text-afreqa-chrome-high">
+        <SeasonalStyles season={activeSeason} />
         {children}
       </body>
     </html>

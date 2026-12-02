@@ -100,7 +100,7 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
     <>
       <div>
         {/* Brand header */}
-        <div className="p-5 sm:p-6 border-b border-afreqa-chrome-high/10 flex items-center justify-between gap-3">
+        <div className="afq-adm-side-top p-5 sm:p-6 border-b border-afreqa-chrome-high/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative w-8 h-8 rounded-full overflow-hidden border border-pink-500/40 shadow-glow-pink shrink-0">
               <Image src="/brand/logo.jpg" alt="Afreqa" fill className="object-cover" />
@@ -202,7 +202,7 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
   return (
     <>
       {/* Mobile / Tablet Top Header Bar */}
-      <header className="lg:hidden sticky top-0 z-40 w-full bg-afreqa-shadow/95 backdrop-blur-md border-b border-afreqa-chrome-high/10 px-4 py-3 flex items-center justify-between gap-3">
+      <header className="afq-adm-bar lg:hidden sticky top-0 z-40 w-full bg-afreqa-shadow/95 backdrop-blur-md border-b border-afreqa-chrome-high/10 px-4 py-3 flex items-center justify-between gap-3">
         <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
           <div className="relative w-8 h-8 rounded-full overflow-hidden border border-pink-500/40 shrink-0">
             <Image src="/brand/logo.jpg" alt="Afreqa" fill className="object-cover" />

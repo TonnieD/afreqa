@@ -12,9 +12,10 @@ import {
   Calendar,
   Music,
   Film,
+  Sparkles,
 } from "lucide-react";
 
-type SettingsTab = "general" | "email" | "events" | "music" | "gallery";
+type SettingsTab = "general" | "email" | "events" | "music" | "gallery" | "seasonal";
 
 interface SettingsFormProps {
   adminEmail: string;
@@ -35,14 +36,21 @@ interface SettingsFormProps {
   initialContactEmail: string;
   initialContactPhone: string;
   initialFooterTagline: string;
+  seasonalUiEnabled?: boolean;
+  seasonalOptions?: string[];
+  initialThemeMode?: "auto" | "on" | "off";
+  initialThemeSeason?: string;
+  initialThemeStartsAt?: string;
+  initialThemeEndsAt?: string;
 }
 
-const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Globe }> = [
+const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Globe; requiresFlag?: boolean }> = [
   { id: "general", label: "General", icon: Globe },
   { id: "email", label: "Email", icon: Mail },
   { id: "events", label: "Events", icon: Calendar },
   { id: "music", label: "Music", icon: Music },
   { id: "gallery", label: "Gallery", icon: Film },
+  { id: "seasonal", label: "Seasonal Theme", icon: Sparkles, requiresFlag: true },
 ];
 
 export function SettingsForm({
@@ -64,6 +72,12 @@ export function SettingsForm({
   initialContactEmail,
   initialContactPhone,
   initialFooterTagline,
+  seasonalUiEnabled = false,
+  seasonalOptions = [],
+  initialThemeMode = "auto",
+  initialThemeSeason = "",
+  initialThemeStartsAt = "",
+  initialThemeEndsAt = "",
 }: SettingsFormProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
@@ -96,6 +110,12 @@ export function SettingsForm({
   const [contactEmail, setContactEmail] = useState(initialContactEmail);
   const [contactPhone, setContactPhone] = useState(initialContactPhone);
   const [footerTagline, setFooterTagline] = useState(initialFooterTagline);
+
+  // Seasonal (only active when flag + SUPER_ADMIN)
+  const [themeMode, setThemeMode] = useState<"auto" | "on" | "off">(initialThemeMode);
+  const [themeSeason, setThemeSeason] = useState(initialThemeSeason);
+  const [themeStartsAt, setThemeStartsAt] = useState(initialThemeStartsAt);
+  const [themeEndsAt, setThemeEndsAt] = useState(initialThemeEndsAt);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +159,9 @@ export function SettingsForm({
           contactEmail,
           contactPhone,
           footerTagline,
+          ...(seasonalUiEnabled
+            ? { themeMode, themeSeason, themeStartsAt, themeEndsAt }
+            : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -197,7 +220,7 @@ export function SettingsForm({
     <div className="space-y-6 max-w-3xl">
       {/* Tab Navigation */}
       <div className="flex flex-wrap gap-2">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => !tab.requiresFlag || seasonalUiEnabled).map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
@@ -524,6 +547,75 @@ export function SettingsForm({
                 placeholder="e.g. AFREQA Aftermovie"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm font-mono focus:outline-none focus:border-afreqa-teal"
               />
+            </div>
+          </div>
+        )}
+
+        {/* SEASONAL TAB (gated by SEASONAL_THEME_ADMIN_UI=true + SUPER_ADMIN) */}
+        {seasonalUiEnabled && activeTab === "seasonal" && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-mono uppercase text-afreqa-silver-mid mb-1.5">
+                  Mode (`theme.mode`)
+                </label>
+                <select
+                  value={themeMode}
+                  onChange={(e) =>
+                    setThemeMode(
+                      e.target.value === "on" || e.target.value === "off"
+                        ? e.target.value
+                        : "auto",
+                    )
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm font-mono focus:outline-none focus:border-afreqa-teal"
+                >
+                  <option value="auto">Auto (scheduled window)</option>
+                  <option value="on">Force On</option>
+                  <option value="off">Force Off</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-mono uppercase text-afreqa-silver-mid mb-1.5">
+                  Theme (`theme.season`)
+                </label>
+                <select
+                  value={themeSeason}
+                  onChange={(e) => setThemeSeason(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm font-mono focus:outline-none focus:border-afreqa-teal"
+                >
+                  {seasonalOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-mono uppercase text-afreqa-silver-mid mb-1.5">
+                  Starts At (`theme.startsAt`)
+                </label>
+                <input
+                  type="text"
+                  value={themeStartsAt}
+                  onChange={(e) => setThemeStartsAt(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm font-mono focus:outline-none focus:border-afreqa-teal"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-mono uppercase text-afreqa-silver-mid mb-1.5">
+                  Ends At (`theme.endsAt`)
+                </label>
+                <input
+                  type="text"
+                  value={themeEndsAt}
+                  onChange={(e) => setThemeEndsAt(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-afreqa-shadow border border-afreqa-chrome-high/20 text-white text-sm font-mono focus:outline-none focus:border-afreqa-teal"
+                />
+              </div>
             </div>
           </div>
         )}

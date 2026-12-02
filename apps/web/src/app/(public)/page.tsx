@@ -23,6 +23,8 @@ import {
   selectHeroEvent,
 } from "@afreqa/core";
 import { CountdownTimer } from "@/components/festival/CountdownTimer";
+import { HeroHeadline } from "@/components/seasonal/HeroHeadline";
+import { getServerActiveSeason } from "@/lib/season";
 import { TicketPhaseStrip } from "@/components/festival/TicketPhaseStrip";
 import { SubscribeSection } from "@/components/festival/SubscribeSection";
 import { SpotifySection } from "@/components/festival/SpotifySection";
@@ -53,6 +55,7 @@ export default async function HomePage() {
     publishedEvents = [];
   }
 
+  const activeSeason = await getServerActiveSeason();
   const heroEvent = selectHeroEvent(publishedEvents, now);
   const weekListings = await getPublicThisWeekCommunityListings(publishedEvents, now, 8);
 
@@ -179,9 +182,7 @@ export default async function HomePage() {
           </div>
 
           {/* Headline */}
-          <h1 className="font-display font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl tracking-tight text-white max-w-5xl leading-[1.05] drop-shadow-md">
-            FEEL THE <span className="text-festival-gradient">FREQUENCY</span>
-          </h1>
+          <HeroHeadline season={activeSeason} />
 
           <p className="mt-6 text-base sm:text-lg md:text-xl text-zinc-300 max-w-2xl mx-auto leading-relaxed font-light drop-shadow">
             Kenya&apos;s Hub for Electronic Dance Music. Anthemic Progressive EDM, Big Room, Melodic Techno, Techno, Hardstyle, Drum &amp; Bass, and Dubstep.

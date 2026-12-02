@@ -1,35 +1,40 @@
 import { requireRole } from "@/lib/auth";
-import { db, parseMaxPastChronicles } from "@afreqa/core";
+import { db, parseMaxPastChronicles, SUPPORTED_SEASONS } from "@afreqa/core";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
   const user = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const seasonalUiEnabled =
+    process.env.SEASONAL_THEME_ADMIN_UI === "true" && user.role === "SUPER_ADMIN";
+
+  const keys = [
+    "chronicles.maxPast",
+    "community.enabled",
+    "community.excludeAfreqaNights",
+    "email.welcomeEnabled",
+    "contact.adminNotifyMode",
+    "music.pastPicksVisible",
+    "gallery.featuredVideoEnabled",
+    "gallery.featuredVideoUrl",
+    "gallery.featuredVideoTitle",
+    "site.instagramUrl",
+    "site.tiktokUrl",
+    "site.xUrl",
+    "site.youtubeUrl",
+    "site.whatsappChannelUrl",
+    "site.contactEmail",
+    "site.contactPhone",
+    "site.footerTagline",
+    ...(seasonalUiEnabled
+      ? ["theme.mode", "theme.season", "theme.startsAt", "theme.endsAt"]
+      : []),
+  ];
 
   const rows = await db.siteSetting.findMany({
     where: {
-      key: {
-        in: [
-          "chronicles.maxPast",
-          "community.enabled",
-          "community.excludeAfreqaNights",
-          "email.welcomeEnabled",
-          "contact.adminNotifyMode",
-          "music.pastPicksVisible",
-          "gallery.featuredVideoEnabled",
-          "gallery.featuredVideoUrl",
-          "gallery.featuredVideoTitle",
-          "site.instagramUrl",
-          "site.tiktokUrl",
-          "site.xUrl",
-          "site.youtubeUrl",
-          "site.whatsappChannelUrl",
-          "site.contactEmail",
-          "site.contactPhone",
-          "site.footerTagline",
-        ],
-      },
+      key: { in: keys },
     },
   });
   const map = new Map(rows.map((r) => [r.key, r.value]));
@@ -66,6 +71,20 @@ export default async function AdminSettingsPage() {
         initialContactEmail={map.get("site.contactEmail") || ""}
         initialContactPhone={map.get("site.contactPhone") || ""}
         initialFooterTagline={map.get("site.footerTagline") || ""}
+        seasonalUiEnabled={seasonalUiEnabled}
+        seasonalOptions={seasonalUiEnabled ? [...SUPPORTED_SEASONS] : []}
+        initialThemeMode={
+          map.get("theme.mode") === "on" || map.get("theme.mode") === "off"
+            ? (map.get("theme.mode") as "on" | "off")
+            : "auto"
+        }
+        initialThemeSeason={seasonalUiEnabled ? map.get("theme.season") || SUPPORTED_SEASONS[0] : ""}
+        initialThemeStartsAt={
+          seasonalUiEnabled ? map.get("theme.startsAt") || "2026-12-20T00:00:00+03:00" : ""
+        }
+        initialThemeEndsAt={
+          seasonalUiEnabled ? map.get("theme.endsAt") || "2027-01-03T23:59:59+03:00" : ""
+        }
       />
     </div>
   );

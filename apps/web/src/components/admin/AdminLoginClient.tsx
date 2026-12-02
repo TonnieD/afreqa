@@ -117,7 +117,7 @@ function LoginForm() {
 
 export function AdminLoginClient() {
   return (
-    <div className="min-h-screen bg-afreqa-shadow flex flex-col justify-center items-center px-4 relative overflow-hidden">
+    <main className="min-h-screen bg-afreqa-shadow flex flex-col justify-center items-center px-4 relative overflow-hidden">
       {/* Background glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-afreqa-teal/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-[400px] h-[400px] bg-afreqa-violet/15 rounded-full blur-[140px] pointer-events-none" />
@@ -145,6 +145,6 @@ export function AdminLoginClient() {
           <LoginForm />
         </Suspense>
       </div>
-    </div>
+    </main>
   );
 }

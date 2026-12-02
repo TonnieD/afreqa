@@ -246,4 +246,37 @@ describe("Operational Seed & Migration Guardrails", () => {
     expect(sql).toContain("<!-- LINEUP_DROPPING_SOON -->");
     expect(sql).toContain("<!--\\s*PHASE_DESCRIPTIONS:.*?-->");
   });
+
+  it("refuses --confirm when Event or FaqItem rows already exist unless --allow-existing-data is passed, while --dry-run still works", async () => {
+    const createMock = vi.fn().mockResolvedValue({});
+    const mockPrisma = {
+      siteSetting: { findUnique: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      artist: { findUnique: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      event: { count: vi.fn().mockResolvedValue(2), findUnique: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      ticketPhase: { findFirst: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      eventArtist: { findUnique: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      album: { findUnique: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      faqItem: { count: vi.fn().mockResolvedValue(1), findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      partner: { findFirst: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+      trackOfTheWeek: { findFirst: vi.fn().mockResolvedValue(null), create: createMock, update: vi.fn() },
+    };
+
+    const dry = await runOperationalSeed(mockPrisma as never, { dryRun: true, confirm: false });
+    expect(dry.dryRun).toBe(true);
+    expect(dry.wouldRefuseExistingData).toBe(true);
+    expect(createMock).not.toHaveBeenCalled();
+
+    await expect(
+      runOperationalSeed(mockPrisma as never, { dryRun: false, confirm: true }),
+    ).rejects.toThrow(/--allow-existing-data/);
+    expect(createMock).not.toHaveBeenCalled();
+
+    await expect(
+      runOperationalSeed(mockPrisma as never, {
+        dryRun: false,
+        confirm: true,
+        allowExistingData: true,
+      }),
+    ).resolves.toMatchObject({ dryRun: false, wouldRefuseExistingData: false });
+  });
 });

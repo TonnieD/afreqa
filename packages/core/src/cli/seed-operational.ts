@@ -17,6 +17,7 @@ export interface OperationalSeedOptions {
   dryRun: boolean;
   confirm: boolean;
   forceUpdate?: boolean;
+  allowExistingData?: boolean;
   hustleSasaUrl?: string;
 }
 
@@ -29,6 +30,7 @@ export interface OperationalSeedDiffItem {
 export interface OperationalSeedSummary {
   dryRun: boolean;
   forceUpdate: boolean;
+  wouldRefuseExistingData?: boolean;
   counts: {
     siteSettings: number;
     artists: number;
@@ -77,6 +79,18 @@ export async function runOperationalSeed(
   if (!options.dryRun && !options.confirm) {
     throw new Error(
       "Refusing to write without --confirm. Run with --dry-run to preview or --confirm to execute.",
+    );
+  }
+
+  const existingEventCount =
+    typeof prisma.event?.count === "function" ? await prisma.event.count() : 0;
+  const existingFaqCount =
+    typeof prisma.faqItem?.count === "function" ? await prisma.faqItem.count() : 0;
+  const hasExistingData = existingEventCount > 0 || existingFaqCount > 0;
+
+  if (hasExistingData && !options.allowExistingData && !options.dryRun) {
+    throw new Error(
+      `Refusing to seed: target database already contains existing content (${existingEventCount} Event rows, ${existingFaqCount} FaqItem rows). Pass --allow-existing-data together with --confirm to proceed.`,
     );
   }
 
@@ -531,6 +545,7 @@ export async function runOperationalSeed(
   const summary: OperationalSeedSummary = {
     dryRun: options.dryRun,
     forceUpdate,
+    wouldRefuseExistingData: hasExistingData && !options.allowExistingData,
     counts: {
       siteSettings: settings.length,
       artists: artists.length,
@@ -892,6 +907,7 @@ async function main() {
   const dryRun = args.includes("--dry-run");
   const confirm = args.includes("--confirm");
   const forceUpdate = args.includes("--force-update");
+  const allowExistingData = args.includes("--allow-existing-data");
 
   if (!dryRun && !confirm) {
     console.error(
@@ -902,11 +918,21 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
-    const result = await runOperationalSeed(prisma, { dryRun, confirm, forceUpdate });
+    const result = await runOperationalSeed(prisma, {
+      dryRun,
+      confirm,
+      forceUpdate,
+      allowExistingData,
+    });
     if (result.dryRun) {
       console.log(
         `🔍 [DRY RUN] Operational seed plan (0 writes performed, forceUpdate=${result.forceUpdate}):`,
       );
+      if (result.wouldRefuseExistingData) {
+        console.log(
+          "⚠️  Target database already contains Event or FaqItem rows: --confirm would REFUSE without --allow-existing-data.",
+        );
+      }
       console.log("Would insert (missing):");
       console.table(result.inserted);
       console.log("Existing (skipped unless --force-update):");

@@ -45,6 +45,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           SKIP_ENV_VALIDATION: 1
 
+      - name: Verify Seasonal Secrecy on Inactive Build
+        run: node scripts/verify-season-inactive.mjs
+
   docker-build:
     name: Validate Docker Builds
     runs-on: ubuntu-latest

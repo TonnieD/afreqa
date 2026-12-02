@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { assertSameOrigin } from "@/lib/csrf";
 import { getSessionUser } from "@/lib/auth";
 import {
+  canWriteThemeSettings,
   db,
   DEFAULT_MAX_PAST_CHRONICLES,
   MAX_MAX_PAST_CHRONICLES,
@@ -10,6 +11,7 @@ import {
   parseMaxPastChronicles,
   recordAuditLog,
   validateBatchASettingValue,
+  validateThemeSettingsPatch,
 } from "@afreqa/core";
 
 function canManageSettings(role: string): boolean {
@@ -185,6 +187,51 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    const hasThemePayload =
+      body?.themeMode !== undefined ||
+      body?.themeSeason !== undefined ||
+      body?.themeStartsAt !== undefined ||
+      body?.themeEndsAt !== undefined;
+
+    const themeEntries: Array<{ key: string; value: string; description: string }> = [];
+    if (hasThemePayload) {
+      const gate = canWriteThemeSettings(user.role, process.env);
+      if (!gate.ok) {
+        return NextResponse.json({ error: gate.error }, { status: gate.status });
+      }
+      const validatedTheme = validateThemeSettingsPatch({
+        mode: body?.themeMode,
+        season: body?.themeSeason,
+        startsAt: body?.themeStartsAt,
+        endsAt: body?.themeEndsAt,
+      });
+      if (!validatedTheme.ok) {
+        return NextResponse.json({ error: validatedTheme.error }, { status: 400 });
+      }
+      themeEntries.push(
+        {
+          key: "theme.mode",
+          value: validatedTheme.data.mode,
+          description: "Seasonal theme mode: auto | on | off",
+        },
+        {
+          key: "theme.season",
+          value: validatedTheme.data.season,
+          description: "Active seasonal theme identifier",
+        },
+        {
+          key: "theme.startsAt",
+          value: validatedTheme.data.startsAt,
+          description: "Seasonal theme start timestamp (Africa/Nairobi)",
+        },
+        {
+          key: "theme.endsAt",
+          value: validatedTheme.data.endsAt,
+          description: "Seasonal theme end timestamp (Africa/Nairobi)",
+        },
+      );
+    }
+
     const maxPastStr = String(parsedMaxPast ?? DEFAULT_MAX_PAST_CHRONICLES);
     const communityEnabledStr = body.communityEnabled ? "true" : "false";
     const excludeAfreqaNightsStr = excludeAfreqaNights ? "true" : "false";
@@ -217,6 +264,7 @@ export async function PATCH(req: NextRequest) {
         description: "Contact/partner/vendor admin notification mode: immediate or daily-digest",
       },
       ...batchAEntries,
+      ...themeEntries,
     ];
 
     await db.$transaction(
@@ -241,6 +289,7 @@ export async function PATCH(req: NextRequest) {
       payload: Object.fromEntries(allEntries.map((e) => [e.key, e.value])),
     });
 
+    revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/events");
     revalidatePath("/this-week");

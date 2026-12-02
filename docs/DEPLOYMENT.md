@@ -109,7 +109,7 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
    # 1. Preview operational seed counts (0 writes; insert-if-missing)
    pnpm --filter @afreqa/core seed:operational --dry-run
 
-   # 2. Apply operational seed (insert-if-missing — never overwrites admin edits unless --force-update is passed)
+   # 2. Apply operational seed on an empty DB (refuses if Event/FaqItem rows already exist unless --allow-existing-data is also passed)
    pnpm --filter @afreqa/core seed:operational --confirm
 
    # 3. Provision Super Admin & verify dual-role schema
@@ -155,7 +155,7 @@ The app uses `StorageProvider` (`local` | `vercel-blob` | `r2`). The demo uses *
   ```
   Confirm `200 OK` JSON response (`ok: true`) and confirm unauthenticated/query-string requests return `401`.
 - [ ] **Neon Cold-Start Check**: Wait 5+ minutes for Neon compute to suspend to zero, then load `/events` and submit a form -> confirm `withColdStartRetry` recovers cleanly.
-- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, `/events/[slug]`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, `https://drive.google.com`, `https://open.spotify.com`, `https://w.soundcloud.com`, `https://www.youtube-nocookie.com`, `https://player.vimeo.com` in `frame-src`, Google Maps, Google Fonts).
+- [ ] **CSP Report-Only Console Check**: Open DevTools Console on `/gallery`, `/gallery/[slug]`, `/music`, `/events`, `/events/[slug]`, and `/admin/gallery` -> confirm zero unexpected CSP violations (`*.public.blob.vercel-storage.com`, `BLOB_PUBLIC_BASE_URL`, `blob.vercel-storage.com`, `https://drive.google.com`, `https://open.spotify.com`, `https://w.soundcloud.com`, `https://www.youtube-nocookie.com`, `https://player.vimeo.com` in `frame-src`, `img-src data:` for seasonal SVG data URIs, `style-src 'unsafe-inline'` for conditional `<style>`, Google Maps, Google Fonts).
 
 ---
 

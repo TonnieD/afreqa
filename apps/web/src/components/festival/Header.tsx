@@ -44,7 +44,7 @@ export function Header({
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      className={`afq-hdr fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
         isScrolled
           ? "bg-[#070709]/90 backdrop-blur-md border-b border-white/10 py-3 shadow-2xl"
           : "bg-transparent py-5"

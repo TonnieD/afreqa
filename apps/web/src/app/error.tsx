@@ -21,7 +21,7 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-afreqa-shadow flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+    <main className="min-h-screen bg-afreqa-shadow flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-afreqa-crimson/20 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="relative z-10 max-w-lg mx-auto space-y-6">
@@ -64,6 +64,6 @@ export default function ErrorBoundary({
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

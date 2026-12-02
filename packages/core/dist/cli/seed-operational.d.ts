@@ -4,6 +4,7 @@ export interface OperationalSeedOptions {
     dryRun: boolean;
     confirm: boolean;
     forceUpdate?: boolean;
+    allowExistingData?: boolean;
     hustleSasaUrl?: string;
 }
 export interface OperationalSeedDiffItem {
@@ -14,6 +15,7 @@ export interface OperationalSeedDiffItem {
 export interface OperationalSeedSummary {
     dryRun: boolean;
     forceUpdate: boolean;
+    wouldRefuseExistingData?: boolean;
     counts: {
         siteSettings: number;
         artists: number;
