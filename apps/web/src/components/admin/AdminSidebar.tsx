@@ -19,6 +19,8 @@ import {
   Sparkles,
   ArrowUpRight,
   LogOut,
+  Menu,
+  X,
 } from "lucide-react";
 import { getAdminDisplayName } from "@afreqa/core/events";
 import type { AuthUser } from "@afreqa/core";
@@ -50,6 +52,20 @@ const NAV_ITEMS = [
 export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false }: AdminSidebarProps) {
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -80,22 +96,32 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
     window.location.href = "/admin/login";
   };
 
-  return (
-    <aside className="w-64 bg-afreqa-shadow border-r border-afreqa-chrome-high/10 flex flex-col justify-between shrink-0 h-screen sticky top-0">
+  const navContent = (
+    <>
       <div>
         {/* Brand header */}
-        <div className="p-6 border-b border-afreqa-chrome-high/10 flex items-center gap-3">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-pink-500/40 shadow-glow-pink">
-            <Image src="/brand/logo.jpg" alt="Afreqa" fill className="object-cover" />
+        <div className="p-5 sm:p-6 border-b border-afreqa-chrome-high/10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative w-8 h-8 rounded-full overflow-hidden border border-pink-500/40 shadow-glow-pink shrink-0">
+              <Image src="/brand/logo.jpg" alt="Afreqa" fill className="object-cover" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display font-extrabold text-sm text-afreqa-chrome-high tracking-wider uppercase truncate">
+                AFREQA OPS
+              </h2>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-pink-400">
+                {user.role}
+              </span>
+            </div>
           </div>
-          <div>
-            <h2 className="font-display font-extrabold text-sm text-afreqa-chrome-high tracking-wider uppercase">
-              AFREQA OPS
-            </h2>
-            <span className="text-[10px] font-mono uppercase tracking-widest text-pink-400">
-              {user.role}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden p-2 rounded-lg text-afreqa-silver hover:text-white hover:bg-white/10 transition"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Navigation list */}
@@ -116,6 +142,7 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition ${
                   isActive
                     ? "bg-pink-500/15 text-pink-400 border border-pink-500/30 font-bold shadow-glow-pink"
@@ -140,6 +167,7 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
       <div className="p-4 border-t border-afreqa-chrome-high/10 space-y-2">
         <Link
           href="/admin/profile"
+          onClick={() => setMobileOpen(false)}
           className="block px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-xs transition"
         >
           <div className="font-bold text-afreqa-chrome-high truncate">
@@ -159,6 +187,7 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
           </Link>
 
           <button
+            type="button"
             onClick={handleLogout}
             className="flex items-center justify-center p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs transition"
             title="Log out"
@@ -167,7 +196,66 @@ export function AdminSidebar({ user, initialUnreadCount = 0, shopEnabled = false
           </button>
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Mobile / Tablet Top Header Bar */}
+      <header className="lg:hidden sticky top-0 z-40 w-full bg-afreqa-shadow/95 backdrop-blur-md border-b border-afreqa-chrome-high/10 px-4 py-3 flex items-center justify-between gap-3">
+        <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
+          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-pink-500/40 shrink-0">
+            <Image src="/brand/logo.jpg" alt="Afreqa" fill className="object-cover" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-display font-extrabold text-sm text-afreqa-chrome-high tracking-wider uppercase truncate">
+              AFREQA OPS
+            </div>
+            <div className="text-[10px] font-mono uppercase tracking-widest text-pink-400 truncate">
+              {user.role}
+            </div>
+          </div>
+        </Link>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {unreadCount > 0 && (
+            <Link
+              href="/admin/inquiries"
+              className="px-2.5 py-1 rounded-full text-[10px] font-mono font-black bg-pink-500 text-white"
+            >
+              {unreadCount} new
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-afreqa-chrome-high transition"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile / Tablet Slide-over Drawer */}
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-afreqa-shadow border-r border-afreqa-chrome-high/10 flex flex-col justify-between overflow-y-auto shadow-2xl">
+            {navContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Sticky Sidebar */}
+      <aside className="hidden lg:flex w-64 bg-afreqa-shadow border-r border-afreqa-chrome-high/10 flex-col justify-between shrink-0 h-screen sticky top-0 overflow-y-auto">
+        {navContent}
+      </aside>
+    </>
   );
 }
-

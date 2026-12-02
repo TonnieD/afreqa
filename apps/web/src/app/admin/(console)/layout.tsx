@@ -32,10 +32,10 @@ export default async function AdminConsoleLayout({
   const shopEnabled = await isShopEnabled();
 
   return (
-    <div className="min-h-screen bg-afreqa-midnight text-afreqa-chrome-high flex">
+    <div className="min-h-screen bg-afreqa-midnight text-afreqa-chrome-high flex flex-col lg:flex-row">
       <AdminInactivityTimeout />
       <AdminSidebar user={user} initialUnreadCount={unreadCount} shopEnabled={shopEnabled} />
-      <main className="flex-1 min-w-0 overflow-y-auto p-6 sm:p-8 lg:p-10">
+      <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-10">
         <div className="max-w-7xl mx-auto">{children}</div>
       </main>
     </div>
